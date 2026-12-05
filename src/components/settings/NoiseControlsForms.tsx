@@ -20,6 +20,7 @@ import {
 } from '@/app/(app)/settings/intelligence/noise-controls/actions';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import ChoiceCards, { type Choice } from '@/components/ui/ChoiceCards';
 import SearchableSelect from '@/components/ui/SearchableSelect';
 import OrchestrationRulesBuilder from '@/components/settings/noise-controls/OrchestrationRulesBuilder';
@@ -174,9 +175,9 @@ function ModeChoices({
             There is not enough evidence yet. Watching first shows what would be hidden before
             anyone is affected. You can still turn it on now.
           </p>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="acknowledgeReadiness" /> I understand: turn ON without the
-            shadow evidence above
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
+            <Checkbox name="acknowledgeReadiness" />
+            <span>I understand: turn ON without the shadow evidence above</span>
           </label>
         </div>
       )}
@@ -199,9 +200,9 @@ function NoiseFeature({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border">
-      <label className="flex cursor-pointer items-start gap-3 p-4">
-        <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-1" />
+    <div className="rounded-lg border border-border bg-card/50">
+      <label className="flex cursor-pointer items-start gap-3 p-4 transition-colors hover:bg-muted/30">
+        <Checkbox name={name} defaultChecked={defaultChecked} className="mt-0.5 shrink-0" />
         <span>
           <span className="block text-sm font-medium">{title}</span>
           <span className="block text-sm text-muted-foreground">{body}</span>
@@ -245,8 +246,9 @@ function NumberField({
 
 function CheckField({ label, name, checked }: { label: string; name: string; checked: boolean }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" name={name} defaultChecked={checked} /> {label}
+    <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <Checkbox name={name} defaultChecked={checked} className="shrink-0" />
+      <span>{label}</span>
     </label>
   );
 }
@@ -449,12 +451,11 @@ export function NoisePolicyForm({
                 attachments apply.
               </p>
             </div>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <Checkbox
                 name="allowHighUrgency"
                 defaultChecked={d.allowHighUrgency}
-                className="mt-1"
+                className="mt-0.5 shrink-0"
               />
               <span>
                 Let dedup, flapping and storms touch HIGH urgency
@@ -1155,9 +1156,7 @@ export function SimulationForm({ services }: { services: Option[] }) {
                       {example.summary || example.incidentId}
                     </a>
                   ) : (
-                    <span>
-                      {example.summary || example.alertId || 'Previously dropped alert'}
-                    </span>
+                    <span>{example.summary || example.alertId || 'Previously dropped alert'}</span>
                   )}{' '}
                   · {formatAt(example.at)}
                 </li>
@@ -1266,9 +1265,9 @@ function RollbackForm({
       <input type="hidden" name="serviceId" value={serviceId ?? ''} />
       <input type="hidden" name="expectedRevision" value={String(expectedRevision)} />
       {needsAcknowledgement && (
-        <label className="flex items-center gap-1 text-xs">
-          <input type="checkbox" name="acknowledgeReadiness" /> I understand this turns noise
-          controls ON
+        <label className="flex cursor-pointer items-center gap-2 text-xs">
+          <Checkbox name="acknowledgeReadiness" className="shrink-0" />
+          <span>I understand this turns noise controls ON</span>
         </label>
       )}
       <Button type="submit" size="sm" variant="outline" disabled={pending}>

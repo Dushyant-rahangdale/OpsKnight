@@ -4,7 +4,7 @@ import IncidentsFilters from '@/components/incident/IncidentsFilters';
 
 const push = vi.fn();
 const replace = vi.fn();
-const searchParams = new URLSearchParams('priority=P1');
+let searchParams = new URLSearchParams('priority=P1');
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -20,6 +20,7 @@ describe('IncidentsFilters', () => {
   beforeEach(() => {
     push.mockClear();
     replace.mockClear();
+    searchParams = new URLSearchParams('priority=P1');
   });
 
   it('updates search params when search input changes', () => {
@@ -185,5 +186,41 @@ describe('IncidentsFilters', () => {
       'aria-pressed',
       'true'
     );
+  });
+
+  it('clears the 24h resolved window when switching to a non-resolved status or toggling its chip', () => {
+    searchParams = new URLSearchParams('filter=resolved&window=24h');
+    const { unmount } = render(
+      <IncidentsFilters
+        currentFilter="resolved"
+        currentPriority="all"
+        currentUrgency="all"
+        currentSort="newest"
+        currentSearch=""
+        resolvedWindow="24h"
+      />
+    );
+
+    const windowChip = screen.getByRole('button', { name: /Resolved · 24h/i });
+    expect(windowChip).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Active' }));
+    expect(push).toHaveBeenCalledWith('/incidents?filter=all_open', { scroll: false });
+
+    unmount();
+    push.mockClear();
+    render(
+      <IncidentsFilters
+        currentFilter="resolved"
+        currentPriority="all"
+        currentUrgency="all"
+        currentSort="newest"
+        currentSearch=""
+        resolvedWindow="24h"
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Resolved · 24h/i }));
+    expect(push).toHaveBeenCalledWith('/incidents?filter=resolved', { scroll: false });
   });
 });

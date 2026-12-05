@@ -55,47 +55,49 @@ export function LinkRowsField({
   };
   return (
     <div className="space-y-2">
-      <ul className="space-y-2" aria-label="Links">
+      <ul className="space-y-2.5" aria-label="Links">
         {rows.map((row, index) => (
-          <li key={index} className="flex items-center gap-2">
+          <li key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               id={index === 0 ? id : undefined}
               aria-label={`Link ${index + 1} label`}
               value={row.label}
               placeholder="Runbook"
               maxLength={80}
-              className="h-9 w-32 shrink-0 sm:w-40"
+              className="h-9 w-full sm:w-40 sm:shrink-0"
               aria-invalid={invalid || undefined}
               aria-describedby={describedBy}
               onChange={event =>
                 update(rows.map((r, i) => (i === index ? { ...r, label: event.target.value } : r)))
               }
             />
-            <Input
-              aria-label={`Link ${index + 1} URL`}
-              value={row.url}
-              placeholder="https://wiki.example.com/checkout"
-              inputMode="url"
-              className="h-9 min-w-0 flex-1"
-              aria-invalid={invalid || undefined}
-              aria-describedby={describedBy}
-              onChange={event =>
-                update(rows.map((r, i) => (i === index ? { ...r, url: event.target.value } : r)))
-              }
-            />
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-9 w-9 shrink-0 text-muted-foreground"
-              aria-label={`Remove link ${index + 1}`}
-              onClick={() => {
-                const next = rows.filter((_, i) => i !== index);
-                update(next.length ? next : [{ label: '', url: '' }]);
-              }}
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </Button>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Input
+                aria-label={`Link ${index + 1} URL`}
+                value={row.url}
+                placeholder="https://wiki.example.com/checkout"
+                inputMode="url"
+                className="h-9 min-w-0 flex-1"
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                onChange={event =>
+                  update(rows.map((r, i) => (i === index ? { ...r, url: event.target.value } : r)))
+                }
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={`Remove link ${index + 1}`}
+                onClick={() => {
+                  const next = rows.filter((_, i) => i !== index);
+                  update(next.length ? next : [{ label: '', url: '' }]);
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </Button>
+            </div>
           </li>
         ))}
       </ul>

@@ -18,8 +18,8 @@ export function FleetSubNav({ canManageSecrets }: { canManageSecrets: boolean })
   const sections = FLEET_SECTIONS.filter(section => section.key !== 'secrets' || canManageSecrets);
 
   return (
-    <nav aria-label="Infrastructure sections" className="no-scrollbar overflow-x-auto border-b">
-      <div className="flex min-w-max items-center gap-1">
+    <nav aria-label="Infrastructure sections" className="no-scrollbar overflow-x-auto">
+      <div className="inline-flex min-w-max items-center gap-1 rounded-lg border border-border/80 bg-muted/50 p-1">
         {sections.map(section => {
           const active = isFleetSectionActive(pathname, section.key);
           const Icon = ICONS[section.key];
@@ -29,16 +29,16 @@ export function FleetSubNav({ canManageSecrets }: { canManageSecrets: boolean })
               href={section.href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'relative -mb-px flex items-center gap-2 rounded-t-md border-b-2 px-3 pb-2.5 pt-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                'inline-flex min-h-9 items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                 active
-                  ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
+                  ? 'bg-background text-foreground shadow-2xs ring-1 ring-border'
+                  : 'text-muted-foreground hover:bg-background/70 hover:text-foreground'
               )}
             >
               <Icon
                 aria-hidden="true"
                 className={cn(
-                  'h-4 w-4 shrink-0',
+                  'h-3.5 w-3.5 shrink-0',
                   active ? 'text-primary' : 'text-muted-foreground'
                 )}
               />

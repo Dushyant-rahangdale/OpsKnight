@@ -48,5 +48,7 @@ export async function readAlertReference(actor: AuthorizationActor, id: string) 
     status: alert.status,
     createdAt: alert.createdAt,
     summary: redactSecrets(summary).slice(0, 500),
+    payloadJson:
+      Object.keys(payload).length > 0 ? redactSecrets(JSON.stringify(payload, null, 2)) : null,
   };
 }

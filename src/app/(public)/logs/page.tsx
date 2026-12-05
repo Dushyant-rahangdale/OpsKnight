@@ -12,35 +12,11 @@ export default async function PublicLogsPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        padding: '2rem',
-        background:
-          'radial-gradient(circle at top right, rgba(211,47,47,0.12), transparent 45%), radial-gradient(circle at bottom left, rgba(17,24,39,0.08), transparent 45%), #f8fafc',
-      }}
-    >
-      <div
-        className="glass-panel"
-        style={{
-          maxWidth: '1100px',
-          margin: '0 auto',
-          padding: '2rem',
-          background: 'white',
-        }}
-      >
-        <header
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.5rem',
-            marginBottom: '1.5rem',
-          }}
-        >
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Live App Logs
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
+    <main className="min-h-screen bg-background p-4 text-foreground sm:p-8">
+      <div className="mx-auto max-w-5xl rounded-xl border border-border bg-card p-6 shadow-xs sm:p-8">
+        <header className="mb-6 flex flex-col gap-1.5 border-b border-border pb-4">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Live App Logs</h1>
+          <p className="text-sm text-muted-foreground">
             Real-time, temporary log view for quick troubleshooting. Available to administrators
             only.
           </p>

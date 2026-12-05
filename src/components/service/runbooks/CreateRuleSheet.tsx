@@ -61,13 +61,13 @@ export function CreateRuleSheet({
       title="Create automation rule"
       description="Attach a library workflow to this service. Nothing runs when you save."
       trigger={
-        <Button size="sm" className="h-9 px-3.5 gap-2 rounded-xl font-semibold shadow-2xs">
-          <Plus className="h-4 w-4" aria-hidden />
+        <Button size="sm" className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-2xs">
+          <Plus className="h-3.5 w-3.5" aria-hidden />
           <span>Create rule</span>
         </Button>
       }
     >
-      <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+      <div className="space-y-3 rounded-xl border border-border/80 bg-muted/25 p-4 shadow-2xs">
         <div className="space-y-2">
           <Label htmlFor="selectedRunbook">Workflow</Label>
           <FormSelect

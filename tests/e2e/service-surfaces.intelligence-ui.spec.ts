@@ -66,6 +66,11 @@ async function seed() {
     });
   }
   ids.team = (await prisma.team.create({ data: { name: names.team } })).id;
+  await prisma.aiSettings.upsert({
+    where: { id: 'default' },
+    update: { enabled: true },
+    create: { id: 'default', enabled: true },
+  });
   const service = async (name: string, teamId: string | null) =>
     (await prisma.service.create({ data: { name, teamId } })).id;
   ids.checkout = await service(names.checkout, ids.team);

@@ -286,10 +286,10 @@ export default function TemplatesListClient({
         id: 'service',
         header: 'Service',
         hideable: true,
-        className: 'hidden w-40 md:table-cell max-w-0',
+        className: 'hidden w-40 md:table-cell',
         cell: tpl =>
           tpl.defaultService ? (
-            <span className="flex min-w-0 items-center gap-1.5 text-xs text-foreground">
+            <span className="flex min-w-0 max-w-40 items-center gap-1.5 text-xs text-foreground">
               <Server className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <TruncatedText text={tpl.defaultService.name} />
             </span>

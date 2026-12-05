@@ -40,6 +40,48 @@ export type AuditLogTableProps = {
   hasFilters?: boolean;
 };
 
+function summarizeAuditDetails(raw: string | null | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed || trimmed === '-') return '—';
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const entries = Object.entries(parsed as Record<string, unknown>);
+      if (entries.length === 0) return '—';
+      const summary = entries
+        .slice(0, 3)
+        .map(([key, value]) => {
+          const label = key
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/_/g, ' ')
+            .toLowerCase();
+          let formattedValue: string;
+          if (value === null || value === undefined) {
+            formattedValue = 'none';
+          } else if (Array.isArray(value)) {
+            formattedValue = `${value.length} item${value.length === 1 ? '' : 's'}`;
+          } else if (typeof value === 'object') {
+            const nested = value as Record<string, unknown>;
+            const summaryField =
+              nested.name ?? nested.title ?? nested.label ?? nested.email ?? nested.id;
+            formattedValue =
+              typeof summaryField === 'string' || typeof summaryField === 'number'
+                ? String(summaryField)
+                : '{…}';
+          } else {
+            formattedValue = String(value);
+          }
+          return `${label}: ${formattedValue}`;
+        })
+        .join(' · ');
+      return entries.length > 3 ? `${summary} (+${entries.length - 3})` : summary;
+    }
+  } catch {
+    // Keep non-JSON plain text details readable as-is.
+  }
+  return trimmed;
+}
+
 export default function AuditLogTable({
   logs,
   userTimeZone,
@@ -139,9 +181,8 @@ export default function AuditLogTable({
                     </div>
                     {log.details && log.details !== '-' && (
                       <TruncatedText
-                        as="code"
-                        text={log.details}
-                        className="rounded bg-muted/40 px-2 py-1 font-mono text-xs text-muted-foreground"
+                        text={summarizeAuditDetails(log.details)}
+                        className="rounded bg-muted/40 px-2 py-1 text-xs text-muted-foreground"
                       />
                     )}
                     <div className="text-xs text-muted-foreground">
@@ -249,9 +290,8 @@ export default function AuditLogTable({
                           </TableCell>
                           <TableCell className={cn(logCellClass, 'max-w-[260px]')}>
                             <TruncatedText
-                              as="code"
-                              text={log.details === '-' ? '—' : log.details || '—'}
-                              className="max-w-[260px] font-mono text-xs text-muted-foreground"
+                              text={summarizeAuditDetails(log.details)}
+                              className="max-w-[260px] text-xs text-muted-foreground"
                             />
                           </TableCell>
                           <TableCell className={cn(logCellClass, 'text-right')}>

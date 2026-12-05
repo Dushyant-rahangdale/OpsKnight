@@ -144,9 +144,11 @@ export const AutomationActivity = memo(function AutomationActivity({
       )}
 
       {data.versions.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border/80 p-8 text-center">
-          <History className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm font-medium">No published versions yet.</p>
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border/80 bg-muted/10 p-10 text-center">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/80 bg-background text-muted-foreground shadow-2xs">
+            <History className="h-4.5 w-4.5" aria-hidden="true" />
+          </span>
+          <p className="text-sm font-semibold text-foreground">No published versions yet.</p>
           <p className="max-w-sm text-xs text-muted-foreground">
             Publish the draft to create the first immutable version. Every later publish or restore
             appears here.
@@ -184,9 +186,7 @@ export const AutomationActivity = memo(function AutomationActivity({
                 <div
                   className={cn(
                     'overflow-hidden rounded-xl border bg-card p-3.5 transition-all shadow-2xs',
-                    isActive
-                      ? 'border-emerald-500/40 ring-1 ring-emerald-500/20'
-                      : 'border-border/80 hover:border-border'
+                    isActive ? 'border-emerald-500/45' : 'border-border/90 hover:border-border'
                   )}
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -292,7 +292,7 @@ export const AutomationActivity = memo(function AutomationActivity({
       {data.versionTotal > 0 && (
         <nav
           aria-label="Version pages"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card p-2 text-xs shadow-2xs"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/90 bg-card p-2 text-xs shadow-2xs"
         >
           <Button
             size="sm"

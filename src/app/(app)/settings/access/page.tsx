@@ -27,26 +27,20 @@ import {
   SectionPane,
 } from '@/components/settings/layout/SectionTabWorkspace';
 import { Badge } from '@/components/ui/shadcn/badge';
-import {
-  ListEmpty,
-  RelativeTime,
-  ResponsiveCell,
-  ResponsiveRow,
-  ResponsiveTable,
-  StatusPill,
-} from '@/components/settings/mcp/McpListKit';
+import { EmptyState } from '@/components/patterns';
+import { RelativeTime, StatusPill } from '@/components/settings/mcp/McpListKit';
+import { YourRequestsTable } from '@/components/access/AccessDirectoryTables';
 import {
   CapabilityGroupIcon,
   ContactChip,
   Fact,
-  RequestStatusPill,
   SectionAnchor,
   SectionBody,
 } from '@/components/access/AccessUi';
 import RoleMatrix from '@/components/access/RoleMatrix';
 import RequestAccessForm from '@/components/access/RequestAccessForm';
 import BreakGlassButton from '@/components/access/BreakGlassButton';
-import { CancelRequestButton, EndGrantButton } from '@/components/access/AccessControls';
+import { EndGrantButton } from '@/components/access/AccessControls';
 
 export const dynamic = 'force-dynamic';
 
@@ -272,9 +266,12 @@ export default async function MyAccessPage() {
                 ))}
               </ul>
             ) : (
-              <ListEmpty
+              <EmptyState
+                variant="simple"
+                size="sm"
                 icon={<Users className="h-5 w-5" aria-hidden="true" />}
                 title="You are not in any team yet"
+                description="You only see incidents assigned to you or that you watch."
                 action={
                   access.settings.requestsEnabled && otherTeams.length > 0 ? (
                     <a
@@ -285,9 +282,7 @@ export default async function MyAccessPage() {
                     </a>
                   ) : undefined
                 }
-              >
-                You only see incidents assigned to you or that you watch.
-              </ListEmpty>
+              />
             )}
           </SettingsSection>
         </SectionPane>
@@ -361,50 +356,21 @@ export default async function MyAccessPage() {
                 description="Requests you sent and what happened to them."
               >
                 <div className="-mx-4 md:-mx-6">
-                  <ResponsiveTable
-                    caption="Your access requests"
-                    columns={[
-                      { label: 'Request' },
-                      { label: 'Status' },
-                      { label: 'Requested' },
-                      { label: 'Outcome' },
-                      { label: 'Actions', srOnly: true, className: 'text-right' },
-                    ]}
-                  >
-                    {requests.map(request => {
+                  <YourRequestsTable
+                    timeZone={timeZone}
+                    rows={requests.map(request => {
                       const status = effectiveAccessRequestStatus(request, now);
-                      const decided =
-                        request.decidedByName && (status === 'APPROVED' || status === 'DENIED');
-                      return (
-                        <ResponsiveRow key={request.id} muted={status !== 'PENDING'}>
-                          <ResponsiveCell label="Request" primary>
-                            <span className="font-medium text-foreground">
-                              {describeAccessRequest(request)}
-                            </span>
-                          </ResponsiveCell>
-                          <ResponsiveCell label="Status">
-                            <RequestStatusPill status={status} />
-                          </ResponsiveCell>
-                          <ResponsiveCell label="Requested">
-                            <RelativeTime value={request.createdAt} now={now} timeZone={timeZone} />
-                          </ResponsiveCell>
-                          <ResponsiveCell label="Outcome" className="text-xs text-muted-foreground">
-                            {status === 'PENDING'
-                              ? 'Waiting for an approver'
-                              : decided
-                                ? `${status === 'APPROVED' ? 'Approved' : 'Declined'} by ${request.decidedByName}`
-                                : '—'}
-                            {request.decisionNote && (
-                              <span className="mt-0.5 block italic">“{request.decisionNote}”</span>
-                            )}
-                          </ResponsiveCell>
-                          <ResponsiveCell label="Actions" primary align="end">
-                            {status === 'PENDING' && <CancelRequestButton requestId={request.id} />}
-                          </ResponsiveCell>
-                        </ResponsiveRow>
-                      );
+                      return {
+                        id: request.id,
+                        description: describeAccessRequest(request),
+                        status,
+                        createdAtIso: request.createdAt.toISOString(),
+                        decidedByName: request.decidedByName ?? null,
+                        decisionNote: request.decisionNote ?? null,
+                        canCancel: status === 'PENDING',
+                      };
                     })}
-                  </ResponsiveTable>
+                  />
                 </div>
               </SettingsSection>
             </SectionAnchor>

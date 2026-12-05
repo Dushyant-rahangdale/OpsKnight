@@ -352,6 +352,14 @@ export default function LiveIncidentsPanel({
           return;
         case 'o':
         case ' ':
+          if (
+            event.key === ' ' &&
+            (event.target as HTMLElement | null)?.closest(
+              'button, a, [role="button"], [role="menuitem"], summary'
+            )
+          ) {
+            return;
+          }
           if (focused && !wallboard) {
             event.preventDefault();
             selectIncident(selectedIncidentId === focused.id ? null : focused.id);

@@ -23,6 +23,7 @@ import 'tsconfig-paths/register';
 import 'dotenv/config';
 import { type Prisma } from '@prisma/client';
 import { createPrismaClient } from '../../src/lib/db/create-client';
+import { seedIntelligenceAndAiDefaults } from '../../prisma/seed-ai';
 import { buildResponseContext } from '../../src/lib/automation/response-context';
 import { assertAuthoringDefinition } from '../../src/lib/runbooks/authoring-validation';
 import {
@@ -130,26 +131,8 @@ async function main() {
     })),
   });
 
-  // 3. Intelligence switched on (settings + a global SUGGEST policy, only if no policy exists yet).
-  await prisma.intelligenceSettings.upsert({
-    where: { id: 'default' },
-    create: { id: 'default', enabled: true },
-    update: { enabled: true },
-  });
-  if (!(await prisma.intelligencePolicy.findUnique({ where: { scopeKey: 'global' } }))) {
-    const policy = await prisma.intelligencePolicy.create({
-      data: { scopeKey: 'global', headVersion: 1 },
-    });
-    await prisma.intelligencePolicyVersion.create({
-      data: {
-        policyId: policy.id,
-        version: 1,
-        mode: 'SUGGEST',
-        definition: { schemaVersion: 1, triage: { enabled: true } },
-        createdById: admin.id,
-      },
-    });
-  }
+  // 3. Intelligence & AI switched on (settings + global SUGGEST policy + local AI provider if none exists).
+  await seedIntelligenceAndAiDefaults(prisma, { adminId: admin.id });
 
   // 4. Two resolved precedents on the same service, and two changes before the incident.
   const precedent = async (key: string, title: string, daysAgo: number, minutes: number) => {

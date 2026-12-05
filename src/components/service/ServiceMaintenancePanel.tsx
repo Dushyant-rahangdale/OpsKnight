@@ -25,6 +25,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
@@ -701,7 +702,14 @@ function WindowRow({
     );
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between">
+    <li
+      className={cn(
+        'flex flex-col gap-3 rounded-lg border p-4 transition-colors sm:flex-row sm:items-start sm:justify-between',
+        window.phase === 'ACTIVE'
+          ? 'border-status-elevated-border/40 bg-status-elevated-soft/30 dark:border-status-elevated/30 dark:bg-status-elevated/10'
+          : 'border-border/80 bg-muted/15'
+      )}
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{window.title}</span>
@@ -788,7 +796,12 @@ function ScheduleRow({
 }) {
   const { isPending, run } = useAction();
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between">
+    <li
+      className={cn(
+        'flex flex-col gap-3 rounded-lg border border-border/80 p-4 transition-colors sm:flex-row sm:items-start sm:justify-between',
+        schedule.paused ? 'bg-muted/25 opacity-85' : 'bg-muted/15'
+      )}
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{schedule.title}</span>
@@ -889,44 +902,74 @@ export default function ServiceMaintenancePanel({
   );
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 md:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-            <Wrench className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="font-display text-base font-semibold">Maintenance windows</h2>
-            <p className="text-sm text-muted-foreground">
-              Hold alerts during planned work. Held incidents stay visible and are released or
-              resolved when the window ends.
+    <div className="space-y-6">
+      <SettingsSection
+        title="Maintenance windows"
+        icon={<Wrench className="h-4 w-4" />}
+        badge={
+          groups.current.length > 0 ? (
+            <Badge variant="warning" size="xs" className="tabular-nums">
+              {groups.current.length} active or upcoming
+            </Badge>
+          ) : (
+            <Badge variant="secondary" size="xs">
+              None active
+            </Badge>
+          )
+        }
+        description="Hold alerts during planned work. Held incidents stay visible and are released or resolved when the window ends."
+        action={
+          canManage ? (
+            <ScheduleDialog serviceId={serviceId} services={services} userTimeZone={userTimeZone} />
+          ) : undefined
+        }
+        contentClassName="space-y-5 py-4 md:py-5"
+      >
+        {groups.current.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border/90 bg-muted/15 px-4 py-8 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-muted-foreground">
+              <CalendarClock className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-foreground">No active or upcoming maintenance</p>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+              Schedule a one-off maintenance window or a recurring rule to quiet alerts during
+              planned deploys and infrastructure changes.
             </p>
           </div>
-        </div>
-        {canManage && (
-          <ScheduleDialog serviceId={serviceId} services={services} userTimeZone={userTimeZone} />
+        ) : (
+          <ul className="space-y-3">
+            {groups.current.map(w => (
+              <WindowRow key={w.id} serviceId={serviceId} window={w} canManage={canManage} />
+            ))}
+          </ul>
         )}
-      </div>
 
-      {groups.current.length === 0 ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarClock className="h-4 w-4" aria-hidden="true" />
-          No active or upcoming maintenance.
-        </p>
-      ) : (
-        <ul className="space-y-3">
-          {groups.current.map(w => (
-            <WindowRow key={w.id} serviceId={serviceId} window={w} canManage={canManage} />
-          ))}
-        </ul>
-      )}
+        {groups.past.length > 0 && (
+          <div className="space-y-2.5 border-t border-border/80 pt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Recent history
+            </h3>
+            <ul className="space-y-3">
+              {groups.past.map(w => (
+                <WindowRow key={w.id} serviceId={serviceId} window={w} canManage={false} />
+              ))}
+            </ul>
+          </div>
+        )}
+      </SettingsSection>
 
       {schedules.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-            <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
-            Recurring schedules
-          </h3>
+        <SettingsSection
+          title="Recurring schedules"
+          icon={<Repeat className="h-4 w-4" />}
+          badge={
+            <Badge variant="outline" size="xs" className="tabular-nums">
+              {schedules.length}
+            </Badge>
+          }
+          description="Repeating maintenance rules that generate upcoming windows automatically."
+          contentClassName="py-4 md:py-5"
+        >
           <ul className="space-y-3">
             {schedules.map(s => (
               <ScheduleRow
@@ -939,19 +982,8 @@ export default function ServiceMaintenancePanel({
               />
             ))}
           </ul>
-        </div>
+        </SettingsSection>
       )}
-
-      {groups.past.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-medium text-muted-foreground">Recent</h3>
-          <ul className="space-y-3">
-            {groups.past.map(w => (
-              <WindowRow key={w.id} serviceId={serviceId} window={w} canManage={false} />
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }

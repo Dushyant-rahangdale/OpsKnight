@@ -3,6 +3,11 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import {
+  underlineTabItemClass,
+  underlineTabListClass,
+  underlineTabNavClass,
+} from '@/components/ui/underline-tab-styles';
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -27,7 +32,7 @@ export function RuleSheet({
     <Sheet>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
-        <SheetHeader className="space-y-1 border-b px-6 py-5 pr-16 text-left">
+        <SheetHeader className="space-y-1 border-b border-border/80 bg-muted/25 px-6 py-4 pr-16 text-left dark:bg-muted/15">
           <SheetTitle className="text-base font-semibold tracking-tight">{title}</SheetTitle>
           <SheetDescription className="text-xs leading-relaxed">{description}</SheetDescription>
         </SheetHeader>
@@ -48,11 +53,14 @@ export function SheetJumpNav({
   return (
     <nav
       aria-label={label}
-      className="sticky top-0 z-20 -mx-6 -mt-6 mb-6 overflow-x-auto border-b bg-background/95 px-6 py-2 backdrop-blur-sm supports-backdrop-filter:bg-background/85"
+      className={cn(
+        underlineTabNavClass,
+        'sticky top-0 z-20 -mx-6 -mt-6 mb-6 shrink-0 bg-background/95 px-6 backdrop-blur-sm supports-backdrop-filter:bg-background/85'
+      )}
     >
-      <ul className="flex min-w-max gap-1">
+      <ul className={underlineTabListClass}>
         {items.map(item => (
-          <li key={item.id}>
+          <li key={item.id} className="flex flex-1">
             <button
               type="button"
               onClick={() =>
@@ -60,10 +68,7 @@ export function SheetJumpNav({
                   .getElementById(item.id)
                   ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }
-              className={cn(
-                'rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                item.tone === 'danger' && 'hover:text-destructive'
-              )}
+              className={underlineTabItemClass(false, { tone: item.tone, compact: true })}
             >
               {item.label}
             </button>

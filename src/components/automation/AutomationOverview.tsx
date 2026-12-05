@@ -51,19 +51,21 @@ function Panel({
   return (
     <section
       aria-labelledby={headingId}
-      className="overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-2xs"
+      className="overflow-hidden rounded-xl border border-border/90 bg-card text-card-foreground shadow-2xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3.5 py-2.5 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/25 px-4 py-3 dark:bg-muted/15">
         <h3
           id={headingId}
-          className="flex items-center gap-2 text-xs font-semibold tracking-tight text-foreground"
+          className="flex items-center gap-2.5 text-xs font-semibold tracking-tight text-foreground sm:text-sm"
         >
-          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background/90 text-muted-foreground shadow-2xs">
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
           {title}
         </h3>
         {action}
       </div>
-      <div className="p-3.5 sm:p-4">{children}</div>
+      <div className="p-4">{children}</div>
     </section>
   );
 }
@@ -151,20 +153,30 @@ export const AutomationOverview = memo(function AutomationOverview({
       {data.candidateVersion && (
         <section
           aria-label="Pending candidate"
-          className="overflow-hidden rounded-xl border border-primary/40 bg-primary/5 p-3.5 shadow-2xs"
+          className="overflow-hidden rounded-xl border border-border/90 bg-card p-4 shadow-2xs"
         >
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <GitCompare className="h-4 w-4 text-primary" aria-hidden="true" />
-              <div>
-                <p className="text-xs font-semibold text-foreground">
-                  Pending candidate · Version {data.candidateVersion.versionNumber}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground shadow-2xs">
+                <GitCompare className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold text-foreground sm:text-sm">
+                    Pending candidate · Version {data.candidateVersion.versionNumber}
+                  </p>
+                  <Badge
+                    variant="outline"
+                    className="border-border/80 bg-muted/30 text-[10px] font-medium text-muted-foreground"
+                  >
+                    Parallel shadow
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
                   Evaluating live incident traffic in parallel shadow mode without applying side
                   effects.
                 </p>
-                <p className="mt-1 text-xs font-medium tabular-nums text-muted-foreground">
+                <p className="pt-0.5 text-xs font-medium tabular-nums text-muted-foreground">
                   Errors / fallbacks:{' '}
                   <span className="font-semibold text-foreground">
                     {(data.candidateAggregates ?? []).reduce((sum, row) => sum + row.errors, 0)} /{' '}
@@ -175,13 +187,17 @@ export const AutomationOverview = memo(function AutomationOverview({
             </div>
             {data.canPublish && (
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" className="h-8 text-xs font-medium" onClick={onActivateCandidate}>
+                <Button
+                  size="sm"
+                  className="h-8.5 rounded-lg text-xs font-medium shadow-2xs"
+                  onClick={onActivateCandidate}
+                >
                   Activate candidate (LIVE cutover)
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 text-xs"
+                  className="h-8.5 rounded-lg text-xs"
                   onClick={onDiscardCandidate}
                 >
                   Discard candidate
@@ -193,26 +209,30 @@ export const AutomationOverview = memo(function AutomationOverview({
       )}
 
       {/* Top Stats Strip */}
-      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
-          <dt className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-border/90 bg-card p-3.5 shadow-2xs">
+          <dt className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Evaluated · 7 days</span>
-            <Activity className="h-3.5 w-3.5 text-sky-500/70" aria-hidden="true" />
+            <span className="flex h-6.5 w-6.5 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground">
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
           </dt>
-          <dd className="mt-1 flex items-baseline justify-between">
+          <dd className="mt-1.5 flex items-baseline justify-between">
             <span className="text-xl font-bold tracking-tight tabular-nums text-foreground">
               {evaluated.toLocaleString()}
             </span>
-            <span className="text-[10px] font-medium text-muted-foreground">7d window</span>
+            <span className="text-[11px] font-medium text-muted-foreground">7d window</span>
           </dd>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
-          <dt className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-xl border border-border/90 bg-card p-3.5 shadow-2xs">
+          <dt className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Same behavior</span>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500/70" aria-hidden="true" />
+            <span className="flex h-6.5 w-6.5 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
           </dt>
-          <dd className="mt-1 flex items-baseline justify-between">
+          <dd className="mt-1.5 flex items-baseline justify-between">
             <span className="text-xl font-bold tracking-tight tabular-nums text-foreground">
               {same.toLocaleString()}
             </span>
@@ -227,35 +247,46 @@ export const AutomationOverview = memo(function AutomationOverview({
           </dd>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
-          <dt className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-xl border border-border/90 bg-card p-3.5 shadow-2xs">
+          <dt className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Different routes</span>
-            <GitCompare className="h-3.5 w-3.5 text-indigo-500/70" aria-hidden="true" />
+            <span className="flex h-6.5 w-6.5 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground">
+              <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
           </dt>
-          <dd className="mt-1 flex items-baseline justify-between">
+          <dd className="mt-1.5 flex items-baseline justify-between">
             <span className="text-xl font-bold tracking-tight tabular-nums text-foreground">
               {diffRoutes.toLocaleString()}
             </span>
-            <span className="text-[10px] font-medium text-muted-foreground">
+            <span className="text-[11px] font-medium text-muted-foreground">
               {counts?.priorities ?? 0} priority diffs
             </span>
           </dd>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
-          <dt className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+        <div className="rounded-xl border border-border/90 bg-card p-3.5 shadow-2xs">
+          <dt className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Fallbacks / errors</span>
-            {totalFailures === 0 ? (
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500/70" aria-hidden="true" />
-            ) : (
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-500/70" aria-hidden="true" />
-            )}
+            <span
+              className={cn(
+                'flex h-6.5 w-6.5 items-center justify-center rounded-lg border',
+                totalFailures === 0
+                  ? 'border-border/80 bg-muted/40 text-muted-foreground'
+                  : 'border-amber-500/25 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+              )}
+            >
+              {totalFailures === 0 ? (
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </span>
           </dt>
-          <dd className="mt-1 flex items-baseline justify-between">
+          <dd className="mt-1.5 flex items-baseline justify-between">
             <span className="text-xl font-bold tracking-tight tabular-nums text-foreground">
               {totalFailures.toLocaleString()}
             </span>
-            <span className="text-[10px] font-medium text-muted-foreground">
+            <span className="text-[11px] font-medium text-muted-foreground">
               {totalFailures === 0
                 ? 'Zero failures'
                 : errors > 0 && fallbacks > 0
@@ -451,47 +482,54 @@ export const AutomationOverview = memo(function AutomationOverview({
           </Panel>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs sm:p-4">
-          <div className="space-y-2.5">
-            <div>
-              <p className="text-xs font-semibold tracking-tight text-foreground">Next steps</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Change the draft, then verify it against a sample before publishing.
-              </p>
+        <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-border/90 bg-card shadow-2xs">
+          <div>
+            <div className="flex items-start gap-2.5 border-b border-border/80 bg-muted/25 px-4 py-3 dark:bg-muted/15">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background/90 text-muted-foreground shadow-2xs">
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold tracking-tight text-foreground sm:text-sm">
+                  Next steps
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Change the draft, then verify it against a sample before publishing.
+                </p>
+              </div>
             </div>
-            <div className="space-y-1.5 pt-1">
+            <div className="space-y-2 p-4">
               <Button
-                className="group h-8.5 w-full justify-between px-3 text-xs font-medium shadow-2xs"
+                className="group h-9 w-full justify-between rounded-lg px-3 text-xs font-medium shadow-2xs"
                 onClick={() => setArea('rules')}
               >
                 <span className="flex items-center gap-2">
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   Edit automation
                 </span>
-                <ArrowRight className="h-3 w-3 opacity-60 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
               </Button>
               <Button
                 variant="outline"
-                className="group h-8.5 w-full justify-between px-3 text-xs font-medium"
+                className="group h-9 w-full justify-between rounded-lg px-3 text-xs font-medium shadow-2xs"
                 onClick={() => setArea('test')}
               >
                 <span className="flex items-center gap-2">
-                  <FlaskConical className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  <FlaskConical className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                   Test an event
                 </span>
-                <ArrowRight className="h-3 w-3 opacity-60 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
               </Button>
             </div>
           </div>
 
-          <div className="mt-4 border-t border-border/60 pt-3">
+          <div className="space-y-1.5 border-t border-border/70 bg-muted/20 px-4 py-3 dark:bg-muted/10">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Skipped escalations</span>
-              <span className="font-mono font-medium text-foreground">{counts?.skips ?? 0}</span>
+              <span className="font-mono font-semibold text-foreground">{counts?.skips ?? 0}</span>
             </div>
-            <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Priority overrides</span>
-              <span className="font-mono font-medium text-foreground">
+              <span className="font-mono font-semibold text-foreground">
                 {counts?.priorities ?? 0}
               </span>
             </div>

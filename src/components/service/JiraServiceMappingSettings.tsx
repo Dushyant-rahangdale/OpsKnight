@@ -2,11 +2,13 @@
 
 import { useActionState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
+import { Ticket } from 'lucide-react';
 import { saveJiraServiceMapping } from '@/app/(app)/services/actions';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { NativeCheckbox } from '@/components/ui/NativeCheckbox';
 import { notify } from '@/lib/toast';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { InlineNotice } from '@/components/ui/InlineNotice';
@@ -42,9 +44,8 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
   );
 }
 
-const checkboxClass = 'mt-0.5 h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed';
 const optionRow =
-  'flex min-h-10 cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-[input:disabled]:cursor-not-allowed has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring';
+  'flex min-h-10 cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-card p-3.5 transition-all hover:border-foreground/25 hover:bg-muted/25 has-[input:checked]:border-primary/60 has-[input:checked]:bg-primary/[0.04] has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-60';
 
 export default function JiraServiceMappingSettings({
   serviceId,
@@ -82,6 +83,7 @@ export default function JiraServiceMappingSettings({
       <input type="hidden" name="serviceId" value={serviceId} />
       <SettingsSection
         title="Jira mapping"
+        icon={<Ticket className="h-4 w-4" />}
         description="Send this service's incidents and follow-up work to the right Jira project."
         action={
           <Badge variant="success" size="xs">
@@ -157,24 +159,22 @@ export default function JiraServiceMappingSettings({
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className={optionRow}>
-            <input
-              type="checkbox"
+            <NativeCheckbox
               name="autoCreateIncidentIssue"
               defaultChecked={mapping?.autoCreateIncidentIssue ?? false}
               disabled={!canManage}
-              className={checkboxClass}
+              className="mt-0.5"
             />
             <span className="text-sm font-medium text-foreground">
               Auto-create Jira issues for new incidents
             </span>
           </label>
           <label className={optionRow}>
-            <input
-              type="checkbox"
+            <NativeCheckbox
               name="syncEnabled"
               defaultChecked={mapping?.syncEnabled ?? true}
               disabled={!canManage}
-              className={checkboxClass}
+              className="mt-0.5"
             />
             <span className="text-sm font-medium text-foreground">Sync Jira status</span>
           </label>
@@ -184,19 +184,17 @@ export default function JiraServiceMappingSettings({
           <legend className="text-sm font-medium text-foreground">
             Auto-create for these incident urgencies
           </legend>
-          <div className="flex flex-wrap gap-x-6 gap-y-1">
+          <div className="flex flex-wrap gap-3">
             {URGENCY_OPTIONS.map(option => (
               <label
                 key={option.value}
-                className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-foreground has-[input:disabled]:cursor-not-allowed sm:min-h-8"
+                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border/80 bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/30 has-[input:checked]:border-primary/60 has-[input:checked]:bg-primary/[0.04] has-[input:disabled]:cursor-not-allowed sm:min-h-8"
               >
-                <input
-                  type="checkbox"
+                <NativeCheckbox
                   name="autoCreateIncidentUrgencies"
                   value={option.value}
                   defaultChecked={selectedAutoCreateUrgencies.includes(option.value)}
                   disabled={!canManage}
-                  className="h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed"
                 />
                 {option.label}
               </label>

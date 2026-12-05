@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/shadcn/select';
 import { FilterBar, FilterChip, FilterField } from '@/components/patterns';
+import { cn } from '@/lib/utils';
 import { EmptyHint } from '@/components/runbooks/ui/primitives';
 import type {
   BindingPresentation,
@@ -182,30 +183,40 @@ export default function ServiceRunbooks({
       value: bindings.length,
       icon: Workflow,
       hint: pagination ? 'This page' : 'Active rules',
+      toneClass: 'border-border bg-muted/60 text-foreground/80',
+      mode: 'ALL' as ModeFilter,
     },
     {
       label: 'Automatic',
       value: countMode('AUTOMATIC'),
       icon: Zap,
       hint: 'Runs on trigger',
+      toneClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+      mode: 'AUTOMATIC' as ModeFilter,
     },
     {
       label: 'Suggested',
       value: countMode('SUGGESTED'),
       icon: Lightbulb,
       hint: 'Incident triage',
+      toneClass: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+      mode: 'SUGGESTED' as ModeFilter,
     },
     {
       label: 'Manual',
       value: countMode('MANUAL'),
       icon: Hand,
       hint: 'On-demand run',
+      toneClass: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+      mode: 'MANUAL' as ModeFilter,
     },
     {
       label: 'Executions',
       value: totalExecutions,
       icon: Activity,
       hint: 'Fleet runs',
+      toneClass: 'border-primary/25 bg-primary/10 text-primary',
+      mode: null,
     },
   ];
 
@@ -304,70 +315,125 @@ export default function ServiceRunbooks({
         </div>
       )}
 
-      {/* Top Header Section */}
-      <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Workflow className="h-4 w-4" aria-hidden />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">Runbooks</h2>
-            <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Runbooks that run, or are suggested to responders, when this service has an incident.
-            </p>
-          </div>
-        </div>
-
-        {/* Proper Matching Action Buttons */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
-          <Button asChild variant="outline" size="sm" className="h-10 gap-1.5 px-3 text-xs sm:h-8">
-            <Link href="/runbooks">
-              <BookOpen className="h-3.5 w-3.5 text-primary" aria-hidden />
-              <span>Catalog</span>
-            </Link>
-          </Button>
-          {canManage && configurationAvailable && availableRunbooks.length > 0 && (
-            <CreateRuleSheet
-              serviceId={serviceId}
-              runbooks={availableRunbooks}
-              agents={availableAgents}
-              pools={availableAgentPools}
-              automationContext={automationContext}
-            />
-          )}
-        </div>
-      </header>
-
-      {/* Modern Metric Telemetry Cards */}
-      {bindings.length > 0 && !archived && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {stats.map(stat => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={stat.label}
-                className="rounded-xl border border-border bg-card p-2.5 sm:p-3"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="truncate text-xs font-medium text-muted-foreground">
-                    {stat.label}
+      {/* Unified Runbooks Header & Compact Telemetry */}
+      <section className="overflow-hidden rounded-xl border border-border/90 bg-card shadow-2xs">
+        <header className="flex flex-col gap-3 border-b border-border/80 bg-muted/25 px-4 py-3.5 md:px-5 dark:bg-muted/15 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background/90 text-muted-foreground shadow-2xs">
+              <Workflow className="h-4 w-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                  Runbooks
+                </h2>
+                {bindings.length > 0 && !archived && (
+                  <span className="inline-flex items-center rounded-full border border-border/80 bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                    {filteredBindings.length === bindings.length
+                      ? `${bindings.length} ${bindings.length === 1 ? 'rule' : 'rules'}`
+                      : `${filteredBindings.length} of ${bindings.length} rules`}
                   </span>
-                  <span
-                    className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground"
-                    aria-hidden
-                  >
-                    <Icon className="h-3 w-3" aria-hidden />
-                  </span>
-                </div>
-                <div className="mt-1 text-base sm:text-lg font-bold tracking-tight text-foreground tabular-nums">
-                  {stat.value}
-                </div>
-                <div className="mt-0.5 truncate text-xs text-muted-foreground">{stat.hint}</div>
+                )}
               </div>
-            );
-          })}
-        </div>
-      )}
+              <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                Workflows attached to incidents on this service.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
+            {bindings.length > 0 && !archived && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 rounded-lg px-3 text-xs font-medium shadow-2xs"
+              >
+                <Link
+                  href={buildRunbooksHref({
+                    rulesCheck: '1',
+                    rulesAfter: pagination?.after || undefined,
+                  })}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-status-ok" aria-hidden />
+                  <span>Verify readiness</span>
+                </Link>
+              </Button>
+            )}
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 rounded-lg px-3 text-xs font-medium shadow-2xs"
+            >
+              <Link href="/runbooks">
+                <BookOpen className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <span>Catalog</span>
+              </Link>
+            </Button>
+            {canManage && configurationAvailable && availableRunbooks.length > 0 && (
+              <CreateRuleSheet
+                serviceId={serviceId}
+                runbooks={availableRunbooks}
+                agents={availableAgents}
+                pools={availableAgentPools}
+                automationContext={automationContext}
+              />
+            )}
+          </div>
+        </header>
+
+        {/* Compact Single-Row Telemetry Strip */}
+        {bindings.length > 0 && !archived && (
+          <div className="grid grid-cols-2 divide-y divide-border/70 bg-muted/10 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+            {stats.map((stat, index) => {
+              const Icon = stat.icon;
+              const isInteractive = stat.mode !== null;
+              const isSelected = stat.mode !== null && modeFilter === stat.mode && !archived;
+              const tileClass = cn(
+                'flex items-center justify-between gap-2.5 px-4 py-2.5 text-left transition-colors',
+                index === stats.length - 1 && 'col-span-2 sm:col-span-1',
+                isInteractive && 'hover:bg-muted/40 cursor-pointer',
+                isSelected && 'bg-primary/[0.04] ring-1 ring-inset ring-primary/30'
+              );
+              const inner = (
+                <>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="truncate text-xs font-medium text-muted-foreground">
+                      {stat.label}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground tabular-nums">
+                    {stat.value}
+                  </span>
+                </>
+              );
+
+              if (!isInteractive || stat.mode === null) {
+                return (
+                  <div key={stat.label} className={tileClass}>
+                    {inner}
+                  </div>
+                );
+              }
+              const targetMode = stat.mode;
+              return (
+                <button
+                  key={stat.label}
+                  type="button"
+                  onClick={() =>
+                    setModeFilter(current => (current === targetMode ? 'ALL' : targetMode))
+                  }
+                  className={tileClass}
+                >
+                  {inner}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Unified Filter Bar */}
       {(bindings.length > 0 || hasActiveFilters || canManage) && (
@@ -493,17 +559,21 @@ export default function ServiceRunbooks({
           defaultAdvancedOpen={canManage}
           advanced={
             canManage ? (
-              <form method="get" className="col-span-full grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+              <form
+                method="get"
+                className="col-span-full grid grid-cols-1 items-center gap-2 sm:grid-cols-12"
+              >
                 <input type="hidden" name="tab" value="runbooks" />
                 <input type="hidden" name="rulesState" value={rulesState} />
                 <input type="hidden" name="rulesSearch" value={rulesSearch} />
-                <div className="space-y-1 sm:col-span-5">
-                  <Label
-                    htmlFor={`${ids}-catalog`}
-                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
-                  >
-                    <BookOpen className="h-3 w-3" /> Catalog Scope
+                <div className="relative sm:col-span-5">
+                  <Label htmlFor={`${ids}-catalog`} className="sr-only">
+                    Catalog Scope
                   </Label>
+                  <BookOpen
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
                   <Input
                     id={`${ids}-catalog`}
                     name="ruleCatalog"
@@ -511,16 +581,17 @@ export default function ServiceRunbooks({
                     defaultValue={catalogQuery}
                     maxLength={100}
                     placeholder="Filter workflow creation list…"
-                    className="h-9 bg-background text-xs"
+                    className="h-8.5 bg-background pl-8 text-xs shadow-2xs"
                   />
                 </div>
-                <div className="space-y-1 sm:col-span-5">
-                  <Label
-                    htmlFor={`${ids}-targets`}
-                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
-                  >
-                    <Workflow className="h-3 w-3" /> Target Scope
+                <div className="relative sm:col-span-5">
+                  <Label htmlFor={`${ids}-targets`} className="sr-only">
+                    Target Scope
                   </Label>
+                  <Workflow
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
                   <Input
                     id={`${ids}-targets`}
                     name="ruleTargets"
@@ -528,16 +599,16 @@ export default function ServiceRunbooks({
                     defaultValue={targetQuery}
                     maxLength={100}
                     placeholder="Filter target agents/pools…"
-                    className="h-9 bg-background text-xs"
+                    className="h-8.5 bg-background pl-8 text-xs shadow-2xs"
                   />
                 </div>
-                <div className="flex items-end sm:col-span-2">
+                <div className="sm:col-span-2">
                   <Button
                     type="submit"
                     variant="outline"
                     size="sm"
                     aria-label="Search options"
-                    className="h-9 w-full text-xs font-medium shadow-2xs"
+                    className="h-8.5 w-full text-xs font-medium shadow-2xs"
                   >
                     Search options
                   </Button>
@@ -552,32 +623,6 @@ export default function ServiceRunbooks({
             router.push(`/services/${serviceId}?tab=runbooks`);
           }}
         />
-      )}
-
-      {/* Compact Fleet Readiness Telemetry Bar */}
-      {bindings.length > 0 && !archived && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2">
-          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
-            <span className="font-semibold text-foreground">
-              {filteredBindings.length === bindings.length
-                ? `${bindings.length} ${bindings.length === 1 ? 'rule' : 'rules'}`
-                : `${filteredBindings.length} of ${bindings.length} rules`}
-            </span>
-            <span aria-hidden>·</span>
-            <span>Readiness is checked on demand.</span>
-          </p>
-          <Button asChild variant="outline" size="sm" className="h-10 gap-1.5 text-xs sm:h-8">
-            <Link
-              href={buildRunbooksHref({
-                rulesCheck: '1',
-                rulesAfter: pagination?.after || undefined,
-              })}
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-status-ok" aria-hidden />
-              <span>Verify readiness</span>
-            </Link>
-          </Button>
-        </div>
       )}
 
       {/* Rules Grid List */}
@@ -627,7 +672,28 @@ export default function ServiceRunbooks({
                   ? 'Attach an automated recovery runbook from the catalog to handle incidents automatically.'
                   : 'No recovery runbooks have been attached to this service yet.'
           }
-          className="bg-card/40"
+          action={
+            !archived && !rulesSearch && canManage && configurationAvailable ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {availableRunbooks.length > 0 && (
+                  <CreateRuleSheet
+                    serviceId={serviceId}
+                    runbooks={availableRunbooks}
+                    agents={availableAgents}
+                    pools={availableAgentPools}
+                    automationContext={automationContext}
+                  />
+                )}
+                <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                  <Link href="/runbooks">
+                    <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                    Browse catalog
+                  </Link>
+                </Button>
+              </div>
+            ) : undefined
+          }
+          className="border-border/80 bg-card/60 shadow-2xs"
         />
       )}
 

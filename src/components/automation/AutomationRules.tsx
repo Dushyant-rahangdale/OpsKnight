@@ -18,12 +18,20 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  Cloud,
   Copy,
+  Crown,
+  Flame,
+  GitBranch,
   GripVertical,
+  Layers,
   Plus,
+  Rocket,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
+  Wand2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
@@ -672,7 +680,7 @@ export function AutomationRules({
       )}
 
       {/* High-density toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card p-2 shadow-2xs">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/90 bg-card p-2.5 shadow-2xs">
         <div className="relative min-w-44 flex-1">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
@@ -684,10 +692,10 @@ export function AutomationRules({
             placeholder="Search rules… (/)"
             value={ruleSearch}
             onChange={event => setRuleSearch(event.target.value)}
-            className="search-input h-8 pl-8! pr-9! text-xs bg-background"
+            className="search-input h-8.5 bg-background pl-8! pr-9! text-xs"
           />
           {!ruleSearch ? (
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border/80 bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hidden sm:inline-block">
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border/80 bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
               /
             </kbd>
           ) : (
@@ -705,16 +713,16 @@ export function AutomationRules({
         <div
           role="group"
           aria-label="Filter rules by state"
-          className="hidden sm:inline-flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5 text-xs"
+          className="hidden items-center rounded-lg border border-border/70 bg-muted/40 p-0.5 text-xs sm:inline-flex"
         >
           <button
             type="button"
             onClick={() => setRuleStateFilter('all')}
             className={cn(
-              'rounded-md px-2 py-1 text-xs font-medium transition-all',
+              'rounded-md px-2.5 py-1 text-xs font-medium transition-all',
               ruleStateFilter === 'all'
-                ? 'bg-background text-foreground shadow-2xs font-semibold'
-                : 'text-foreground/80 hover:text-foreground'
+                ? 'bg-background font-semibold text-foreground shadow-2xs ring-1 ring-border/70'
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             All <span className="font-mono">({ruleCounts.all})</span>
@@ -723,10 +731,10 @@ export function AutomationRules({
             type="button"
             onClick={() => setRuleStateFilter('enabled')}
             className={cn(
-              'rounded-md px-2 py-1 text-xs font-medium transition-all',
+              'rounded-md px-2.5 py-1 text-xs font-medium transition-all',
               ruleStateFilter === 'enabled'
-                ? 'bg-background text-emerald-700 dark:text-emerald-400 shadow-2xs font-semibold'
-                : 'text-foreground/80 hover:text-foreground'
+                ? 'bg-background font-semibold text-emerald-700 shadow-2xs ring-1 ring-border/70 dark:text-emerald-400'
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             Enabled <span className="font-mono">({ruleCounts.enabled})</span>
@@ -735,10 +743,10 @@ export function AutomationRules({
             type="button"
             onClick={() => setRuleStateFilter('disabled')}
             className={cn(
-              'rounded-md px-2 py-1 text-xs font-medium transition-all',
+              'rounded-md px-2.5 py-1 text-xs font-medium transition-all',
               ruleStateFilter === 'disabled'
-                ? 'bg-background text-foreground shadow-2xs font-semibold'
-                : 'text-foreground/80 hover:text-foreground'
+                ? 'bg-background font-semibold text-foreground shadow-2xs ring-1 ring-border/70'
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             Disabled <span className="font-mono">({ruleCounts.disabled})</span>
@@ -748,7 +756,7 @@ export function AutomationRules({
         <NativeSelect
           aria-label="Filter rules"
           wrapperClassName="w-auto shrink-0 sm:hidden"
-          className="h-8 min-w-30 text-xs font-medium bg-background"
+          className="h-8.5 min-w-30 bg-background text-xs font-medium"
           value={ruleStateFilter}
           onChange={event => setRuleStateFilter(event.target.value)}
         >
@@ -760,7 +768,7 @@ export function AutomationRules({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs font-medium"
+            className="h-8.5 rounded-lg text-xs font-medium"
             onClick={() => setExpandedRules(new Set(draft.rules.map(rule => rule.id)))}
           >
             Expand all
@@ -769,7 +777,7 @@ export function AutomationRules({
         <Button
           variant="outline"
           size="sm"
-          className="h-8 text-xs font-medium"
+          className="h-8.5 rounded-lg text-xs font-medium"
           onClick={() => setExpandedRules(new Set())}
         >
           Collapse all
@@ -782,32 +790,80 @@ export function AutomationRules({
       </p>
 
       {draft.rules.length === 0 && data.canEdit && (
-        <Card className="border-border/80 shadow-2xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold">
-              What would you like to automate?
-            </CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Start from a template — each creates an editable rule and any context field it needs.
-            </p>
+        <Card className="overflow-hidden border-border/90 shadow-2xs">
+          <CardHeader className="border-b border-border/80 bg-muted/25 px-4 py-3 dark:bg-muted/15">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background/90 text-muted-foreground shadow-2xs">
+                <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle className="text-sm font-semibold tracking-tight">
+                  What would you like to automate?
+                </CardTitle>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Start from a template — each creates an editable rule and any context field it
+                  needs.
+                </p>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="grid gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              ['production', 'Route production alerts'],
-              ['environment', 'Route by environment'],
-              ['account', 'Route by AWS account'],
-              ['priority', 'Route by alert priority'],
-              ['vip', 'VIP/customer routing'],
-              ['scratch', 'Start from scratch'],
-            ].map(([key, label]) => (
+              {
+                key: 'production',
+                label: 'Route production alerts',
+                hint: 'Page primary on-call for prod env',
+                icon: Rocket,
+              },
+              {
+                key: 'environment',
+                label: 'Route by environment',
+                hint: 'Split prod, staging & dev queues',
+                icon: Layers,
+              },
+              {
+                key: 'account',
+                label: 'Route by AWS account',
+                hint: 'Match AWS account IDs to owners',
+                icon: Cloud,
+              },
+              {
+                key: 'priority',
+                label: 'Route by alert priority',
+                hint: 'Escalate P1/P2 fast, hold low urgency',
+                icon: Flame,
+              },
+              {
+                key: 'vip',
+                label: 'VIP/customer routing',
+                hint: 'Prioritize enterprise tenant traffic',
+                icon: Crown,
+              },
+              {
+                key: 'scratch',
+                label: 'Start from scratch',
+                hint: 'Build a blank rule in the editor',
+                icon: Plus,
+              },
+            ].map(({ key, label, hint, icon: TemplateIcon }) => (
               <Button
                 variant="outline"
-                size="sm"
-                className="h-9 justify-start text-xs font-medium"
+                aria-label={label}
+                className="group h-auto justify-start gap-3 rounded-xl border-border/80 bg-background/70 p-3 text-left transition-colors hover:border-border hover:bg-muted/35 shadow-2xs"
                 key={key}
                 onClick={() => createTemplate(key)}
               >
-                {label}
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground transition-colors group-hover:bg-background group-hover:text-foreground">
+                  <TemplateIcon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold text-foreground">
+                    {label}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] font-normal text-muted-foreground">
+                    {hint}
+                  </span>
+                </span>
               </Button>
             ))}
           </CardContent>
@@ -832,82 +888,99 @@ export function AutomationRules({
               r.name.toLowerCase().includes(query) &&
               (ruleStateFilter === 'all' || r.enabled === (ruleStateFilter === 'enabled'))
           );
+        const PhaseIcon = phase === 'ENRICH' ? Sparkles : GitBranch;
         return (
           <section
             key={phase}
             aria-labelledby={`${headingId}-${phase}`}
-            className="min-w-0 space-y-2.5 rounded-xl border border-border/80 bg-card/60 p-3 shadow-2xs"
+            className="min-w-0 overflow-hidden rounded-xl border border-border/90 bg-card shadow-2xs"
           >
-            <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between border-b border-border/60 pb-2">
-              <h3
-                id={`${headingId}-${phase}`}
-                className="text-xs font-semibold uppercase tracking-wider text-foreground"
-              >
-                {PHASES[phase].title}
-              </h3>
-              <p className="text-[11px] text-muted-foreground">{PHASES[phase].explanation}</p>
-            </div>
-            {visible.length > 0 ? (
-              <ol className="space-y-2">
-                {visible.map(rule => (
-                  <RuleRow
-                    key={rule.id}
-                    rule={rule}
-                    position={(phaseIndexes.get(rule.id) ?? 0) + 1}
-                    expanded={expandedRules.has(rule.id)}
-                    canEdit={data.canEdit}
-                    query={query}
-                    fields={stableFields}
-                    fieldsByKey={fieldsByKey}
-                    policies={data.policies}
-                    destinations={data.destinations}
-                    issues={issuesByRule.get(rule.id) ?? NO_ISSUES}
-                    onToggle={onToggle}
-                    onUpdate={onUpdate}
-                    onDuplicate={onDuplicate}
-                    onMove={onMove}
-                    onRemove={onRemove}
-                    onDragStart={onDragStart}
-                    onDragEnd={onDragEnd}
-                    onDrop={onDrop}
-                  />
-                ))}
-              </ol>
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 py-6 text-center text-xs text-muted-foreground">
-                <p>
-                  {phaseTotals[phase] === 0
-                    ? `No ${PHASES[phase].noun} rules yet.`
-                    : `No ${PHASES[phase].noun} rules match the current search or filter.`}
-                </p>
-                {phaseTotals[phase] > 0 && (query || ruleStateFilter !== 'all') && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs font-medium gap-1.5"
-                    onClick={() => {
-                      setRuleSearch('');
-                      setRuleStateFilter('all');
-                    }}
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset filters
-                  </Button>
-                )}
+            <div className="flex flex-col gap-1 border-b border-border/80 bg-muted/25 px-4 py-3 dark:bg-muted/15 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background/90 text-muted-foreground shadow-2xs">
+                  <PhaseIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3
+                      id={`${headingId}-${phase}`}
+                      className="text-xs font-semibold uppercase tracking-wider text-foreground"
+                    >
+                      {PHASES[phase].title}
+                    </h3>
+                    <span className="rounded-full border border-border/70 bg-background px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground tabular-nums">
+                      {phaseTotals[phase]}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {PHASES[phase].explanation}
+                  </p>
+                </div>
               </div>
-            )}
-            {data.canEdit && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8.5 w-full justify-center gap-1.5 border-dashed text-xs font-medium hover:border-primary/50"
-                disabled={atRuleLimit}
-                onClick={() => addRule(phase)}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add {PHASES[phase].noun} rule
-              </Button>
-            )}
+            </div>
+            <div className="space-y-2.5 p-3.5">
+              {visible.length > 0 ? (
+                <ol className="space-y-2">
+                  {visible.map(rule => (
+                    <RuleRow
+                      key={rule.id}
+                      rule={rule}
+                      position={(phaseIndexes.get(rule.id) ?? 0) + 1}
+                      expanded={expandedRules.has(rule.id)}
+                      canEdit={data.canEdit}
+                      query={query}
+                      fields={stableFields}
+                      fieldsByKey={fieldsByKey}
+                      policies={data.policies}
+                      destinations={data.destinations}
+                      issues={issuesByRule.get(rule.id) ?? NO_ISSUES}
+                      onToggle={onToggle}
+                      onUpdate={onUpdate}
+                      onDuplicate={onDuplicate}
+                      onMove={onMove}
+                      onRemove={onRemove}
+                      onDragStart={onDragStart}
+                      onDragEnd={onDragEnd}
+                      onDrop={onDrop}
+                    />
+                  ))}
+                </ol>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 py-6 text-center text-xs text-muted-foreground">
+                  <p>
+                    {phaseTotals[phase] === 0
+                      ? `No ${PHASES[phase].noun} rules yet.`
+                      : `No ${PHASES[phase].noun} rules match the current search or filter.`}
+                  </p>
+                  {phaseTotals[phase] > 0 && (query || ruleStateFilter !== 'all') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs font-medium gap-1.5"
+                      onClick={() => {
+                        setRuleSearch('');
+                        setRuleStateFilter('all');
+                      }}
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset filters
+                    </Button>
+                  )}
+                </div>
+              )}
+              {data.canEdit && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8.5 w-full justify-center gap-1.5 rounded-lg border-dashed text-xs font-medium hover:border-primary/50"
+                  disabled={atRuleLimit}
+                  onClick={() => addRule(phase)}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add {PHASES[phase].noun} rule
+                </Button>
+              )}
+            </div>
           </section>
         );
       })}

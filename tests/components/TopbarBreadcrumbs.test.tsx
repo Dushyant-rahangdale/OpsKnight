@@ -2,6 +2,10 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TopbarBreadcrumbs from '@/components/TopbarBreadcrumbs';
+import {
+  BreadcrumbLabelProvider,
+  BreadcrumbTitleSync,
+} from '@/components/navigation/BreadcrumbLabelContext';
 
 let currentPathname = '/';
 
@@ -52,6 +56,20 @@ describe('TopbarBreadcrumbs', () => {
     render(<TopbarBreadcrumbs />);
     expect(screen.getByText('Analytics')).toBeInTheDocument();
     expect(screen.queryByText('Reports')).toBeNull();
+  });
+
+  it('replaces trailing raw CUID with the synced page title inside BreadcrumbLabelProvider', () => {
+    currentPathname = '/teams/cmkk2vriy0005nxa3bzkz05cx';
+    render(
+      <BreadcrumbLabelProvider>
+        <BreadcrumbTitleSync title="Payments Core" />
+        <TopbarBreadcrumbs />
+      </BreadcrumbLabelProvider>
+    );
+
+    expect(screen.getByText('Teams')).toBeInTheDocument();
+    expect(screen.getByText('Payments Core')).toBeInTheDocument();
+    expect(screen.queryByText('cmkk2vriy0005nxa3bzkz05cx')).toBeNull();
   });
 
   it('renders standard breadcrumbs for 2-segment routes without ellipsis', () => {

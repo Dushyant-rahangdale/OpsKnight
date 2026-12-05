@@ -120,6 +120,7 @@ export interface ActionItemsBoardProps {
     status?: string;
     owner?: string;
     priority?: string;
+    overdue?: boolean;
   };
   initialSearch?: string;
   /** Per-service capability contract. Aggregate screens must never use one workspace capability. */
@@ -683,12 +684,15 @@ export default function ActionItemsBoard({
     owner?: string;
     priority?: string;
     search?: string;
+    overdue?: boolean;
   }) => {
     const params = new URLSearchParams(searchParams ? searchParams.toString() : '');
     const targetStatus = updates.status !== undefined ? updates.status : selectedStatus;
     const targetOwner = updates.owner !== undefined ? updates.owner : selectedOwner;
     const targetPriority = updates.priority !== undefined ? updates.priority : selectedPriority;
     const targetSearch = updates.search !== undefined ? updates.search : search;
+    const targetOverdue =
+      updates.overdue !== undefined ? updates.overdue : Boolean(filters.overdue);
 
     if (targetStatus && targetStatus !== 'all') params.set('status', targetStatus);
     else params.delete('status');
@@ -698,6 +702,9 @@ export default function ActionItemsBoard({
 
     if (targetPriority && targetPriority !== 'all') params.set('priority', targetPriority);
     else params.delete('priority');
+
+    if (targetOverdue) params.set('overdue', '1');
+    else params.delete('overdue');
 
     params.delete('view'); // retired URL toggle; the view is remembered per viewer now
 
@@ -748,6 +755,7 @@ export default function ActionItemsBoard({
 
   const hasActiveFilters =
     Boolean(search) ||
+    Boolean(filters.overdue) ||
     (Boolean(selectedStatus) && selectedStatus !== 'all') ||
     (Boolean(selectedOwner) && selectedOwner !== 'all') ||
     (Boolean(selectedPriority) && selectedPriority !== 'all');
@@ -1059,7 +1067,22 @@ export default function ActionItemsBoard({
           </>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {filters.overdue && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  startTransition(() => router.push(buildFilterUrl({ overdue: false })))
+                }
+                className="h-9 gap-1.5 border-rose-500/30 bg-rose-500/10 text-xs font-medium text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                Overdue only
+                <span aria-hidden="true">×</span>
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

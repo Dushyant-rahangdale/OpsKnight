@@ -15,11 +15,12 @@ import type { JiraCapability } from '@/lib/jira-capabilities';
 import type { JiraIssueReference } from '@/lib/jira-references';
 import { notify as toast } from '@/lib/toast';
 import { AI_LEAN_NOTICE } from '@/lib/intelligence/ai/notices';
+import Link from 'next/link';
 import { Button } from '@/components/ui/shadcn/button';
+import { Badge } from '@/components/ui/shadcn/badge';
 import { Input } from '@/components/ui/shadcn/input';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Label } from '@/components/ui/shadcn/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/shadcn/card';
 import {
   Select,
   SelectContent,
@@ -28,6 +29,9 @@ import {
   SelectValue,
 } from '@/components/ui/shadcn/select';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
+import ChoiceCards from '@/components/ui/ChoiceCards';
+import { cn } from '@/lib/utils';
+import { decodeHtmlEntities } from '@/lib/html-sanitize';
 import {
   Form,
   FormControl,
@@ -52,7 +56,19 @@ import IncidentJiraContext from '@/components/jira/IncidentJiraContext';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
-import { AlertCircle, AlertTriangle, GitBranch, Loader2, Wand2, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  Circle,
+  FileText,
+  GitBranch,
+  Globe,
+  Loader2,
+  Lock,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod/v3';
@@ -469,195 +485,213 @@ export default function PostmortemForm({
       },
     ]);
 
+  const watchedTitle = useWatch({ control: form.control, name: 'title' }) || '';
+  const watchedSummary = useWatch({ control: form.control, name: 'summary' }) || '';
+  const watchedStatus = useWatch({ control: form.control, name: 'status' }) || 'DRAFT';
+  const watchedIsPublic = useWatch({ control: form.control, name: 'isPublic' });
+  const watchedResolution = useWatch({ control: form.control, name: 'resolution' }) || '';
+  const watchedLessons = useWatch({ control: form.control, name: 'lessons' }) || '';
+
   const selectedIncident = resolvedIncidents.find(inc => inc.id === selectedIncidentId);
   const effectiveIncidentJiraIssues = incidentId
     ? incidentJiraIssues
     : (selectedIncident?.jiraIssues ?? []);
 
+  const hasIncident = Boolean(incidentId || selectedIncidentId);
+  const hasImpact = Object.values(impactMetrics).some(v =>
+    Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null
+  );
+  const hasRootCause = Boolean(
+    rootCauseDraft?.trim() ||
+    watchedResolution.trim() ||
+    selectedFactors.length > 0 ||
+    fiveWhysSteps.some(s => s.question.trim() || s.answer.trim())
+  );
+
+  const readinessChecks = [
+    { id: 'pm-incident', label: 'Incident linked', done: hasIncident },
+    {
+      id: 'pm-overview',
+      label: 'Title & summary',
+      done: Boolean(watchedTitle.trim() && watchedSummary.trim()),
+    },
+    {
+      id: 'pm-timeline',
+      label: 'Timeline',
+      done: timelineEvents.length > 0,
+      count: timelineEvents.length,
+    },
+    { id: 'pm-impact', label: 'Impact metrics', done: hasImpact },
+    { id: 'pm-rca', label: 'Root cause', done: hasRootCause },
+    {
+      id: 'pm-actions',
+      label: 'Action items',
+      done: actionItems.length > 0,
+      count: actionItems.length,
+    },
+    { id: 'pm-lessons', label: 'Lessons learned', done: Boolean(watchedLessons.trim()) },
+  ];
+  const readinessScore = Math.round(
+    (readinessChecks.filter(c => c.done).length / readinessChecks.length) * 100
+  );
+  const statusConfig =
+    watchedStatus === 'PUBLISHED'
+      ? POSTMORTEM_STATUS_CONFIG.PUBLISHED
+      : watchedStatus === 'IN_REVIEW'
+        ? POSTMORTEM_STATUS_CONFIG.IN_REVIEW
+        : watchedStatus === 'ARCHIVED'
+          ? POSTMORTEM_STATUS_CONFIG.ARCHIVED
+          : POSTMORTEM_STATUS_CONFIG.DRAFT;
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        {/* Incident Selection */}
-        {!incidentId && resolvedIncidents.length > 0 && (
-          <Card className="border-border bg-card shadow-xs">
-            <CardHeader>
-              <CardTitle className="text-xl">Select Incident</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-1.5">
-                <Label>Resolved Incident</Label>
-                <Select
-                  value={selectedIncidentId}
-                  onValueChange={nextId => {
-                    setSelectedIncidentId(nextId);
-                    setAssistLoadingFor(nextId || null);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a resolved incident..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {resolvedIncidents.map(incident => (
-                      <SelectItem key={incident.id} value={incident.id}>
-                        {incident.title} ({incident.service.name}) - Resolved{' '}
-                        {incident.resolvedAt
-                          ? formatDateTime(incident.resolvedAt, userTimeZone, { format: 'date' })
-                          : 'N/A'}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Choose the incident for which you want to create a postmortem
-                </p>
-              </div>
-              {selectedIncident && (
-                <div className="mt-3 p-3 bg-blue-500/10 border border-blue-500/40 rounded-md">
-                  <div className="text-sm text-muted-foreground">
-                    <strong>Selected:</strong> {selectedIncident.title}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    Service: {selectedIncident.service.name}
-                  </div>
-                  <IncidentJiraContext issues={effectiveIncidentJiraIssues} className="mt-2" />
+        <ConfirmDialog
+          isOpen={confirmAutoDraft}
+          title="Replace what you have written?"
+          message="Auto-Draft overwrites the summary, root cause, resolution, lessons, timeline, impact, 5 Whys and contributing factors with a fresh draft built from the incident. This cannot be undone."
+          confirmText="Replace with draft"
+          cancelText="Keep my content"
+          variant="warning"
+          onConfirm={() => {
+            setConfirmAutoDraft(false);
+            void handleAutoDraft();
+          }}
+          onCancel={() => setConfirmAutoDraft(false)}
+        />
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Primary Authoring Canvas */}
+          <div className="rounded-xl border border-border bg-card text-card-foreground shadow-xs divide-y divide-border lg:col-span-8 min-w-0">
+            {/* Section 1: Incident Context */}
+            <section id="pm-incident" className="space-y-4 p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">1. Incident & Context</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Anchor this review to a resolved incident to pull timeline events and alerts.
+                  </p>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {incidentId && effectiveIncidentJiraIssues.length > 0 && (
-          <Card className="border-blue-200/80 bg-blue-50/40 shadow-xs dark:border-blue-500/30 dark:bg-blue-500/10">
-            <CardContent className="p-4 flex flex-col gap-1.5">
-              <div className="text-xs font-semibold text-foreground">
-                Inherited incident context
-              </div>
-              <p className="text-xs text-muted-foreground">
-                These Jira issues belong to the incident and are shown read-only throughout this
-                postmortem. Action items can still have their own Jira tracking issues.
-              </p>
-              <IncidentJiraContext issues={effectiveIncidentJiraIssues} className="mt-1" />
-            </CardContent>
-          </Card>
-        )}
-
-        <PostmortemRecurrenceStrip recurrence={assistView?.recurrence} />
-
-        {/* Basic Information */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardHeader className="flex flex-row justify-between items-center space-y-0 pb-4">
-            <CardTitle className="text-xl">Basic Information</CardTitle>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={requestAutoDraft}
-              disabled={
-                isAssistLoading ||
-                isDrafting ||
-                isAiDrafting ||
-                (!incidentId && !selectedIncidentId)
-              }
-              className="bg-card hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200 dark:hover:bg-purple-500/10 dark:hover:text-purple-300 dark:border-purple-500/30"
-            >
-              {isDrafting || isAssistLoading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Wand2 className="w-4 h-4 mr-2 text-purple-600 dark:text-purple-400" />
-              )}
-              {isAssistLoading ? 'Loading incident…' : 'Auto-Draft'}
-            </Button>
-            <ConfirmDialog
-              isOpen={confirmAutoDraft}
-              title="Replace what you have written?"
-              message="Auto-Draft overwrites the summary, root cause, resolution, lessons, timeline, impact, 5 Whys and contributing factors with a fresh draft built from the incident. This cannot be undone."
-              confirmText="Replace with draft"
-              cancelText="Keep my content"
-              variant="warning"
-              onConfirm={() => {
-                setConfirmAutoDraft(false);
-                void handleAutoDraft();
-              }}
-              onCancel={() => setConfirmAutoDraft(false)}
-            />
-            {aiDraftAvailable && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAiDraft}
-                disabled={
-                  isAssistLoading ||
-                  isAiDrafting ||
-                  isDrafting ||
-                  (!incidentId && !selectedIncidentId)
-                }
-                className="ml-2 bg-card hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200 dark:hover:bg-purple-500/10 dark:hover:text-purple-300 dark:border-purple-500/30"
-              >
-                {isAiDrafting || isAssistLoading ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4 mr-2 text-purple-600 dark:text-purple-400" />
+                {hasIncident && (
+                  <Badge variant="outline" size="xs" className="font-mono text-2xs">
+                    {selectedIncident?.service.name || 'Linked'}
+                  </Badge>
                 )}
-                {isAssistLoading ? 'Loading incident…' : 'Draft with AI'}
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title *</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Database Connection Pool Exhaustion" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+              </div>
 
-            <FormField
-              control={form.control}
-              name="summary"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Executive Summary</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      rows={4}
-                      placeholder="Provide a high-level summary for stakeholders..."
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>Brief overview of the incident and its impact</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
+              {!incidentId && resolvedIncidents.length > 0 && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pm-resolved-incident">Resolved Incident</Label>
+                    <Select
+                      value={selectedIncidentId}
+                      onValueChange={nextId => {
+                        setSelectedIncidentId(nextId);
+                        setAssistLoadingFor(nextId || null);
+                      }}
+                    >
+                      <SelectTrigger id="pm-resolved-incident">
+                        <SelectValue placeholder="Select a resolved incident..." />
+                      </SelectTrigger>
                       <SelectContent>
-                        {Object.entries(POSTMORTEM_STATUS_CONFIG).map(([key, config]) => (
-                          <SelectItem key={key} value={key}>
-                            {config.label}
+                        {resolvedIncidents.map(incident => (
+                          <SelectItem key={incident.id} value={incident.id}>
+                            {decodeHtmlEntities(incident.title)} ({incident.service.name}) -
+                            Resolved{' '}
+                            {incident.resolvedAt
+                              ? formatDateTime(incident.resolvedAt, userTimeZone, {
+                                  format: 'date',
+                                })
+                              : 'N/A'}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Choose the incident for which you want to create a postmortem.
+                    </p>
+                  </div>
+
+                  {selectedIncident && (
+                    <div className="rounded-lg border border-blue-500/30 bg-blue-500/8 p-3.5 space-y-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-foreground">
+                            {decodeHtmlEntities(selectedIncident.title)}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            Service:{' '}
+                            <span className="font-medium">{selectedIncident.service.name}</span>
+                            {selectedIncident.resolvedAt && (
+                              <>
+                                {' · Resolved '}
+                                {formatDateTime(selectedIncident.resolvedAt, userTimeZone, {
+                                  format: 'date',
+                                })}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <Link
+                          href={`/incidents/${selectedIncident.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          View incident
+                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      </div>
+                      <IncidentJiraContext issues={effectiveIncidentJiraIssues} />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!incidentId && resolvedIncidents.length === 0 && (
+                <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    Every resolved incident already has a postmortem. Resolve an open incident to
+                    document a new review.
+                  </span>
+                  <Button asChild type="button" variant="outline" size="sm">
+                    <Link href="/incidents?status=RESOLVED">Browse incidents</Link>
+                  </Button>
+                </div>
+              )}
+
+              {incidentId && effectiveIncidentJiraIssues.length > 0 && (
+                <div className="rounded-lg border border-blue-200/80 bg-blue-50/40 p-3.5 dark:border-blue-500/30 dark:bg-blue-500/10 space-y-1.5">
+                  <div className="text-xs font-semibold text-foreground">
+                    Inherited incident context
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    These Jira issues belong to the incident and stay read-only across this
+                    postmortem.
+                  </p>
+                  <IncidentJiraContext issues={effectiveIncidentJiraIssues} />
+                </div>
+              )}
+
+              <PostmortemRecurrenceStrip recurrence={assistView?.recurrence} />
+            </section>
+
+            {/* Section 2: Overview, Title & Publishing Visibility */}
+            <section id="pm-overview" className="space-y-4 p-5 sm:p-6">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">2. Basic Information</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Define the retrospective title, executive summary, workflow state, and audience.
+                </p>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Title *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., Database Connection Pool Exhaustion" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -665,198 +699,447 @@ export default function PostmortemForm({
 
               <FormField
                 control={form.control}
-                name="isPublic"
+                name="summary"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Visibility</FormLabel>
-                    <Select
-                      onValueChange={value => field.onChange(value === 'public')}
-                      defaultValue={field.value ? 'public' : 'private'}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select visibility" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="public">Public (shown on status page)</SelectItem>
-                        <SelectItem value="private">Private (internal only)</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FormLabel>Executive Summary</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={4}
+                        placeholder="Provide a high-level summary for stakeholders..."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Clear executive overview of customer impact and recovery.
+                    </FormDescription>
                     <FormMessage />
-                    <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded flex items-start gap-2 text-sm text-yellow-800 dark:bg-yellow-500/10 dark:border-yellow-500/30 dark:text-yellow-300">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>Private postmortems are not shown on the public status page.</span>
-                    </div>
                   </FormItem>
                 )}
               />
+
+              <div className="grid grid-cols-1 gap-4 pt-1">
+                <FormField
+                  control={form.control}
+                  name="status"
+                  render={({ field }) => (
+                    <FormItem className="max-w-xs">
+                      <FormLabel>Status</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select status" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {Object.entries(POSTMORTEM_STATUS_CONFIG).map(([key, config]) => (
+                            <SelectItem key={key} value={key}>
+                              {config.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="isPublic"
+                  render={({ field }) => (
+                    <FormItem className="space-y-2">
+                      <ChoiceCards
+                        name="pm-visibility"
+                        legend="Visibility"
+                        columns={2}
+                        value={field.value ? 'public' : 'private'}
+                        onChange={val => field.onChange(val === 'public')}
+                        choices={[
+                          {
+                            value: 'public',
+                            title: 'Public',
+                            body: 'Visible on connected public status pages when published.',
+                          },
+                          {
+                            value: 'private',
+                            title: 'Private',
+                            body: 'Internal only — never exposed on public status pages.',
+                          },
+                        ]}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </section>
+
+            {/* Section 3: Incident Timeline */}
+            <section id="pm-timeline" className="space-y-4 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">3. Incident Timeline</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Capture detection, escalation, mitigation, and resolution milestones.
+                  </p>
+                </div>
+                {timelineEvents.length > 0 && (
+                  <Badge variant="outline" size="xs" className="tabular-nums">
+                    {timelineEvents.length} event{timelineEvents.length === 1 ? '' : 's'}
+                  </Badge>
+                )}
+              </div>
+              <PostmortemTimelineBuilder
+                embedded
+                events={timelineEvents}
+                onChange={setTimelineEvents}
+              />
+            </section>
+
+            {/* Section 4: Impact Metrics */}
+            <section id="pm-impact" className="space-y-4 p-5 sm:p-6">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">4. Impact Assessment</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Quantify affected users, total downtime, error spikes, and SLA impact.
+                </p>
+              </div>
+              <PostmortemImpactInput embedded metrics={impactMetrics} onChange={setImpactMetrics} />
+            </section>
+
+            {/* Section 5: Root Cause Analysis & 5-Whys Studio */}
+            <section id="pm-rca" className="space-y-6 p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                    <GitBranch className="h-4 w-4 text-primary" aria-hidden="true" />
+                    5. Root Cause Analysis &amp; 5-Whys Studio
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Tag systemic contributing factors and trace the chain of causes.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <FormLabel className="text-sm font-semibold">Contributing Factors</FormLabel>
+                  <span className="text-xs text-muted-foreground">
+                    Select all that contributed to this incident
+                  </span>
+                </div>
+                <ContributingFactorsSelector
+                  selectedFactors={selectedFactors}
+                  onToggle={handleToggleFactor}
+                  isEditable={true}
+                />
+              </div>
+
+              <div className="pt-4 border-t border-border/70">
+                <FiveWhysBuilder
+                  initialSteps={fiveWhysSteps}
+                  onChange={setFiveWhysSteps}
+                  isEditable={true}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="rootCause"
+                render={({ field }) => (
+                  <FormItem className="pt-4 border-t border-border/70">
+                    <FormLabel>Technical Root Cause Narrative</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={5}
+                        placeholder="Explain the technical sequence, failure modes, and underlying conditions in detail..."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Detailed technical analysis for engineering retrospectives.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="resolution"
+                render={({ field }) => (
+                  <FormItem className="pt-4 border-t border-border/70">
+                    <FormLabel>Mitigation &amp; Resolution Steps</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={4}
+                        placeholder="Describe how the service was recovered and how stability was verified..."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>Actions taken to restore full service health.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </section>
+
+            {/* Section 6: Action Items */}
+            <section id="pm-actions" className="space-y-4 p-5 sm:p-6">
+              <PostmortemActionItems
+                embedded
+                actionItems={actionItems}
+                onChange={setActionItems}
+                users={users}
+                jiraCapability={jiraCapability}
+                incidentJiraIssues={effectiveIncidentJiraIssues}
+                incidentId={assistIncidentId || undefined}
+              />
+              <PostmortemActionSuggestions suggestions={suggestions} onAdd={addSuggestion} />
+            </section>
+
+            {/* Section 7: Lessons Learned */}
+            <section id="pm-lessons" className="space-y-4 p-5 sm:p-6">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">6. Lessons Learned</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Capture what worked well, operational friction, and systemic improvements.
+                </p>
+              </div>
+              <FormField
+                control={form.control}
+                name="lessons"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>What went well, what could be improved?</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={4}
+                        placeholder="1. What went well during the response?&#10;2. What could be improved?&#10;3. Where did we get lucky?"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Key takeaways and recommendations for future resilience.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </section>
+
+            {/* Footer Submit Bar */}
+            <div className="space-y-3 bg-muted/20 px-5 py-4 sm:px-6">
+              {generalError && (
+                <Alert variant="destructive">
+                  <AlertCircle className="w-4 h-4" />
+                  <AlertDescription>{generalError}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-muted-foreground">
+                  Readiness{' '}
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {readinessScore}%
+                  </span>
+                  {' · '}
+                  {timelineEvents.length} timeline event{timelineEvents.length === 1 ? '' : 's'}
+                  {' · '}
+                  {actionItems.length} action item{actionItems.length === 1 ? '' : 's'}
+                </p>
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => router.back()}
+                    disabled={isPending}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isPending}>
+                    {isPending ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Saving...
+                      </>
+                    ) : initialData ? (
+                      'Update Postmortem'
+                    ) : (
+                      'Create Postmortem'
+                    )}
+                  </Button>
+                </div>
+              </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        {/* Timeline */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardHeader>
-            <CardTitle className="text-xl">Incident Timeline</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PostmortemTimelineBuilder events={timelineEvents} onChange={setTimelineEvents} />
-          </CardContent>
-        </Card>
-
-        {/* Impact Metrics */}
-        <PostmortemImpactInput metrics={impactMetrics} onChange={setImpactMetrics} />
-
-        {/* Root Cause Analysis & 5-Whys Studio */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-primary" />
-              Root Cause Analysis & 5-Whys Studio
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Contributing Factor Tagger */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <FormLabel className="text-sm font-semibold">Contributing Factors</FormLabel>
-                <span className="text-xs text-muted-foreground">
-                  Select all that contributed to this incident
+          {/* Right Sticky Inspector & Studio Assistant */}
+          <aside className="rounded-xl border border-border bg-card text-card-foreground shadow-xs divide-y divide-border lg:col-span-4 lg:sticky lg:top-6">
+            {/* Readiness Header */}
+            <div className="space-y-3 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Review Readiness
+                </span>
+                <span className="text-sm font-semibold text-foreground tabular-nums">
+                  {readinessScore}%
                 </span>
               </div>
-              <ContributingFactorsSelector
-                selectedFactors={selectedFactors}
-                onToggle={handleToggleFactor}
-                isEditable={true}
-              />
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    'h-full transition-all duration-300',
+                    readinessScore >= 85
+                      ? 'bg-emerald-500'
+                      : readinessScore >= 45
+                        ? 'bg-primary'
+                        : 'bg-amber-500'
+                  )}
+                  style={{ width: `${readinessScore}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <Badge variant={statusConfig.variant} size="xs">
+                  {statusConfig.label}
+                </Badge>
+                <Badge variant="outline" size="xs" className="gap-1">
+                  {watchedIsPublic ? (
+                    <>
+                      <Globe className="h-2.5 w-2.5" aria-hidden="true" />
+                      Public
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                      Private
+                    </>
+                  )}
+                </Badge>
+              </div>
             </div>
 
-            {/* 5-Whys Interactive Builder */}
-            <div className="pt-4 border-t border-border">
-              <FiveWhysBuilder
-                initialSteps={fiveWhysSteps}
-                onChange={setFiveWhysSteps}
-                isEditable={true}
-              />
+            {/* Drafting Assistant */}
+            <div className="space-y-2.5 p-4 sm:p-5">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Drafting Assistant
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Populate structured fields from incident telemetry and response notes.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={requestAutoDraft}
+                  disabled={
+                    isAssistLoading ||
+                    isDrafting ||
+                    isAiDrafting ||
+                    (!incidentId && !selectedIncidentId)
+                  }
+                  className="flex-1 min-w-[120px] border-border hover:bg-muted"
+                >
+                  {isDrafting || isAssistLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  ) : (
+                    <Wand2 className="w-3.5 h-3.5 mr-1.5 text-primary" />
+                  )}
+                  {isAssistLoading ? 'Loading incident…' : 'Auto-Draft'}
+                </Button>
+                {aiDraftAvailable && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAiDraft}
+                    disabled={
+                      isAssistLoading ||
+                      isAiDrafting ||
+                      isDrafting ||
+                      (!incidentId && !selectedIncidentId)
+                    }
+                    className="flex-1 min-w-[120px] border-purple-500/30 hover:bg-purple-500/10 hover:text-purple-600 dark:hover:text-purple-300"
+                  >
+                    {isAiDrafting || isAssistLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 mr-1.5 text-purple-600 dark:text-purple-400" />
+                    )}
+                    {isAssistLoading ? 'Loading incident…' : 'Draft with AI'}
+                  </Button>
+                )}
+              </div>
             </div>
 
-            {/* Root Cause Narrative */}
-            <FormField
-              control={form.control}
-              name="rootCause"
-              render={({ field }) => (
-                <FormItem className="pt-4 border-t border-border">
-                  <FormLabel>Technical Root Cause Narrative</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      rows={5}
-                      placeholder="Explain the technical sequence, failure modes, and underlying conditions in detail..."
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Detailed technical analysis for engineering retrospectives
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Live Card Preview */}
+            <div className="space-y-2.5 p-4 sm:p-5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                Live Summary Preview
+              </div>
+              <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
+                <p className="text-xs font-semibold text-foreground line-clamp-2">
+                  {decodeHtmlEntities(watchedTitle.trim()) || 'Untitled Incident Retrospective'}
+                </p>
+                <p className="text-xs text-muted-foreground line-clamp-3">
+                  {watchedSummary.trim() ||
+                    'Executive summary appears here as you document customer impact and remediation.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2 text-2xs text-muted-foreground tabular-nums">
+                  <span>{timelineEvents.length} timeline</span>
+                  <span>·</span>
+                  <span>{actionItems.length} actions</span>
+                  {impactMetrics.downtimeMinutes !== undefined && (
+                    <>
+                      <span>·</span>
+                      <span>{impactMetrics.downtimeMinutes}m downtime</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
 
-            {/* Resolution */}
-            <FormField
-              control={form.control}
-              name="resolution"
-              render={({ field }) => (
-                <FormItem className="pt-4 border-t border-border">
-                  <FormLabel>Mitigation & Resolution Steps</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      rows={4}
-                      placeholder="Describe how the service was recovered and how stability was verified..."
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>Actions taken to restore full service health</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
+            {/* Section Jump Outline */}
+            <nav aria-label="Postmortem sections" className="p-4 sm:p-5 space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pb-1">
+                Sections
+              </p>
+              {readinessChecks.map(item => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {item.done ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    ) : (
+                      <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
+                    )}
+                    <span className={cn('truncate', item.done && 'text-foreground font-medium')}>
+                      {item.label}
+                    </span>
+                  </span>
+                  {typeof item.count === 'number' && item.count > 0 && (
+                    <span className="text-2xs font-medium text-muted-foreground tabular-nums">
+                      {item.count}
+                    </span>
+                  )}
+                </a>
+              ))}
+            </nav>
 
-        {/* Action Items */}
-        <PostmortemActionItems
-          actionItems={actionItems}
-          onChange={setActionItems}
-          users={users}
-          jiraCapability={jiraCapability}
-          incidentJiraIssues={effectiveIncidentJiraIssues}
-          incidentId={assistIncidentId || undefined}
-        />
-        <PostmortemActionSuggestions suggestions={suggestions} onAdd={addSuggestion} />
-
-        {/* Lessons Learned */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardHeader>
-            <CardTitle className="text-xl">Lessons Learned</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <FormField
-              control={form.control}
-              name="lessons"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>What went well, what could be improved?</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      rows={4}
-                      placeholder="1. What went well during the response?&#10;2. What could be improved?&#10;3. Where did we get lucky?"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Key takeaways and recommendations for future resilience
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Error Alert */}
-        {generalError && (
-          <Alert variant="destructive">
-            <AlertCircle className="w-4 h-4" />
-            <AlertDescription>{generalError}</AlertDescription>
-          </Alert>
-        )}
-
-        <PostmortemQualityChecklist issues={qualityIssues} />
-
-        {/* Form Actions */}
-        <div className="flex justify-end gap-3 pt-4 border-t border-border">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => router.back()}
-            disabled={isPending}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : initialData ? (
-              'Update Postmortem'
-            ) : (
-              'Create Postmortem'
+            {qualityIssues.length > 0 && (
+              <div className="p-4 sm:p-5">
+                <PostmortemQualityChecklist issues={qualityIssues} />
+              </div>
             )}
-          </Button>
+          </aside>
         </div>
       </form>
     </Form>

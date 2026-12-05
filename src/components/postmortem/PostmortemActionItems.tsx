@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Label } from '@/components/ui/shadcn/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/shadcn/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/shadcn/card';
 import { Badge } from '@/components/ui/shadcn/badge';
 import {
   Select,
@@ -31,6 +31,7 @@ interface PostmortemActionItemsProps {
   actionItems: ActionItem[];
   onChange: (items: ActionItem[]) => void;
   canManage?: boolean;
+  embedded?: boolean;
   users?: Array<{
     id: string;
     name: string;
@@ -49,6 +50,7 @@ export default function PostmortemActionItems({
   actionItems,
   onChange,
   canManage = true,
+  embedded = false,
   users = [],
   jiraCapability,
   incidentJiraIssues = [],
@@ -104,142 +106,166 @@ export default function PostmortemActionItems({
   const completedCount = actionItems.filter(item => item.status === 'COMPLETED').length;
   const completionRate = actionItems.length > 0 ? (completedCount / actionItems.length) * 100 : 0;
 
+  const composerHeader = (
+    <div className="flex justify-between items-center gap-3 flex-wrap">
+      <div>
+        <h3 className="text-base font-semibold text-foreground">Action Items</h3>
+        <p className="text-xs text-muted-foreground">
+          Track follow-up fixes, owners, due dates, and linked Jira issues.
+        </p>
+      </div>
+      <div className="flex items-center gap-3 flex-wrap justify-end">
+        <IncidentJiraContext issues={incidentJiraIssues} compact />
+        {actionItems.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              {completedCount}/{actionItems.length} completed
+            </span>
+            <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
+              <div
+                className={cn(
+                  'h-full transition-all duration-300',
+                  completionRate === 100 ? 'bg-emerald-500' : 'bg-blue-500'
+                )}
+                style={{ width: `${completionRate}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const composerFields = (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+        <div className="space-y-1.5">
+          <Label>Title</Label>
+          <Input
+            placeholder="e.g., Add monitoring for service X"
+            value={newItem.title || ''}
+            onChange={e => setNewItem({ ...newItem, title: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Priority</Label>
+          <Select
+            value={newItem.priority || 'MEDIUM'}
+            onValueChange={value =>
+              setNewItem({ ...newItem, priority: value as ActionItem['priority'] })
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(ACTION_ITEM_PRIORITY_CONFIG).map(([value, config]) => (
+                <SelectItem key={value} value={value}>
+                  {config.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Status</Label>
+          <Select
+            value={newItem.status || 'OPEN'}
+            onValueChange={value =>
+              setNewItem({ ...newItem, status: value as ActionItem['status'] })
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(ACTION_ITEM_STATUS_CONFIG).map(([value, config]) => (
+                <SelectItem key={value} value={value}>
+                  {config.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {incidentId && (
+        <ActionItemSuggestions
+          incidentId={incidentId}
+          title={newItem.title || ''}
+          owner={newItem.owner}
+          selectableUserIds={new Set(users.map(user => user.id))}
+          onPickOwner={owner => setNewItem(previous => ({ ...previous, owner }))}
+        />
+      )}
+      <div className="space-y-1.5">
+        <Label>Description</Label>
+        <Textarea
+          rows={2}
+          placeholder="Detailed description of the action item..."
+          value={newItem.description || ''}
+          onChange={e => setNewItem({ ...newItem, description: e.target.value })}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {users.length > 0 && (
+          <div className="space-y-1.5">
+            <Label>Owner</Label>
+            <Select
+              value={newItem.owner || '_unassigned'}
+              onValueChange={value =>
+                setNewItem({ ...newItem, owner: value === '_unassigned' ? undefined : value })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Unassigned" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="_unassigned">Unassigned</SelectItem>
+                {users.map(user => (
+                  <SelectItem key={user.id} value={user.id}>
+                    {user.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label>Due Date</Label>
+          <Input
+            type="date"
+            value={newItem.dueDate || ''}
+            onChange={e => setNewItem({ ...newItem, dueDate: e.target.value })}
+          />
+        </div>
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={addItem}
+        disabled={!newItem.title}
+        className="w-fit"
+      >
+        <Plus className="w-4 h-4 mr-2" />
+        Add Action Item
+      </Button>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4" id="action-items">
-      {/* Add New Item Form */}
-      <Card className="border-border bg-card shadow-xs">
-        <CardHeader className="pb-3">
-          <div className="flex justify-between items-center gap-3 flex-wrap">
-            <CardTitle className="text-lg">Action Items</CardTitle>
-            <div className="flex items-center gap-3 flex-wrap justify-end">
-              <IncidentJiraContext issues={incidentJiraIssues} compact />
-              {actionItems.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">
-                    {completedCount}/{actionItems.length} completed
-                  </span>
-                  <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
-                    <div
-                      className={cn(
-                        'h-full transition-all duration-300',
-                        completionRate === 100 ? 'bg-emerald-500' : 'bg-blue-500'
-                      )}
-                      style={{ width: `${completionRate}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="grid grid-cols-[2fr_1fr_1fr] gap-2">
-            <div className="space-y-1.5">
-              <Label>Title</Label>
-              <Input
-                placeholder="e.g., Add monitoring for service X"
-                value={newItem.title || ''}
-                onChange={e => setNewItem({ ...newItem, title: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Priority</Label>
-              <Select
-                value={newItem.priority || 'MEDIUM'}
-                onValueChange={value =>
-                  setNewItem({ ...newItem, priority: value as ActionItem['priority'] })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(ACTION_ITEM_PRIORITY_CONFIG).map(([value, config]) => (
-                    <SelectItem key={value} value={value}>
-                      {config.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Status</Label>
-              <Select
-                value={newItem.status || 'OPEN'}
-                onValueChange={value =>
-                  setNewItem({ ...newItem, status: value as ActionItem['status'] })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(ACTION_ITEM_STATUS_CONFIG).map(([value, config]) => (
-                    <SelectItem key={value} value={value}>
-                      {config.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          {incidentId && (
-            <ActionItemSuggestions
-              incidentId={incidentId}
-              title={newItem.title || ''}
-              owner={newItem.owner}
-              selectableUserIds={new Set(users.map(user => user.id))}
-              onPickOwner={owner => setNewItem(previous => ({ ...previous, owner }))}
-            />
-          )}
-          <div className="space-y-1.5">
-            <Label>Description</Label>
-            <Textarea
-              rows={2}
-              placeholder="Detailed description of the action item..."
-              value={newItem.description || ''}
-              onChange={e => setNewItem({ ...newItem, description: e.target.value })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {users.length > 0 && (
-              <div className="space-y-1.5">
-                <Label>Owner</Label>
-                <Select
-                  value={newItem.owner || '_unassigned'}
-                  onValueChange={value =>
-                    setNewItem({ ...newItem, owner: value === '_unassigned' ? undefined : value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Unassigned" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="_unassigned">Unassigned</SelectItem>
-                    {users.map(user => (
-                      <SelectItem key={user.id} value={user.id}>
-                        {user.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label>Due Date</Label>
-              <Input
-                type="date"
-                value={newItem.dueDate || ''}
-                onChange={e => setNewItem({ ...newItem, dueDate: e.target.value })}
-              />
-            </div>
-          </div>
-          <Button onClick={addItem} disabled={!newItem.title} className="w-fit">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Action Item
-          </Button>
-        </CardContent>
-      </Card>
+      {embedded ? (
+        <>
+          {composerHeader}
+          <div className="rounded-lg border border-border bg-muted/25 p-4">{composerFields}</div>
+        </>
+      ) : (
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-3">{composerHeader}</CardHeader>
+          <CardContent>{composerFields}</CardContent>
+        </Card>
+      )}
 
       {/* Action Items List */}
       {actionItems.length > 0 && (
@@ -263,187 +289,194 @@ export default function PostmortemActionItems({
             );
 
             return (
-              <Card
+              <div
                 key={item.id}
-                className={cn('bg-card border-2 border-l-4', statusConfig.border)}
+                className={cn(
+                  'rounded-lg border border-border bg-card border-l-[3px] p-4 shadow-2xs',
+                  statusConfig.border
+                )}
               >
-                <CardContent className="p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <Badge variant={statusConfig.variant} size="xs">
-                          {statusConfig.label}
-                        </Badge>
-                        <span
-                          className={cn(
-                            'px-2 py-0.5 rounded text-xs font-semibold',
-                            priorityConfig.bg,
-                            priorityConfig.color
-                          )}
-                        >
-                          {priorityConfig.label} Priority
-                        </span>
-                        {isOverdue && (
-                          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/20 text-red-500">
-                            Overdue
-                          </span>
+                <div className="flex justify-between items-start gap-2 mb-1">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <Badge variant={statusConfig.variant} size="xs">
+                        {statusConfig.label}
+                      </Badge>
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded text-xs font-semibold',
+                          priorityConfig.bg,
+                          priorityConfig.color
                         )}
-                      </div>
-                      <h4 className="text-base font-semibold mb-1">{item.title}</h4>
-
-                      <div className="my-1.5 flex flex-col gap-1.5">
-                        <IncidentJiraContext issues={inheritedIssues} compact />
-                        {isPersisted && (
-                          <ActionItemJiraContext
-                            actionItemId={item.id}
-                            externalIssue={item.externalIssue}
-                            canManage={canManage}
-                            compact
-                            jiraCapability={jiraCapability}
-                          />
-                        )}
-                      </div>
-
-                      {item.description && (
-                        <p className="text-sm text-muted-foreground mb-1">{item.description}</p>
-                      )}
-                      <div className="flex gap-3 text-xs text-muted-foreground">
-                        {owner && (
-                          <span className="flex items-center gap-1">
-                            <UserAvatar
-                              userId={owner.id}
-                              name={owner.name}
-                              avatarUrl={owner.avatarUrl}
-                              gender={owner.gender}
-                              size="xs"
-                              aria-hidden
-                            />
-                            {owner.name}
-                          </span>
-                        )}
-                        {item.dueDate && (
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            Due: {formatDateTime(item.dueDate, 'UTC', { format: 'date' })}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditingId(editingId === item.id ? null : item.id)}
                       >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => deleteItem(item.id)}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                        {priorityConfig.label} Priority
+                      </span>
+                      {isOverdue && (
+                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/20 text-red-500">
+                          Overdue
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-sm font-semibold text-foreground mb-1">{item.title}</h4>
+
+                    <div className="my-1.5 flex flex-col gap-1.5">
+                      <IncidentJiraContext issues={inheritedIssues} compact />
+                      {isPersisted && (
+                        <ActionItemJiraContext
+                          actionItemId={item.id}
+                          externalIssue={item.externalIssue}
+                          canManage={canManage}
+                          compact
+                          jiraCapability={jiraCapability}
+                        />
+                      )}
+                    </div>
+
+                    {item.description && (
+                      <p className="text-sm text-muted-foreground mb-1">{item.description}</p>
+                    )}
+                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                      {owner && (
+                        <span className="flex items-center gap-1">
+                          <UserAvatar
+                            userId={owner.id}
+                            name={owner.name}
+                            avatarUrl={owner.avatarUrl}
+                            gender={owner.gender}
+                            size="xs"
+                            aria-hidden
+                          />
+                          {owner.name}
+                        </span>
+                      )}
+                      {item.dueDate && (
+                        <span className="flex items-center gap-1 tabular-nums">
+                          <Calendar className="w-3 h-3" />
+                          Due: {formatDateTime(item.dueDate, 'UTC', { format: 'date' })}
+                        </span>
+                      )}
                     </div>
                   </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${item.title}`}
+                      onClick={() => setEditingId(editingId === item.id ? null : item.id)}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Delete ${item.title}`}
+                      onClick={() => deleteItem(item.id)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
 
-                  {/* Edit Form */}
-                  {editingId === item.id && (
-                    <div className="mt-3 p-3 bg-muted/40 rounded-md flex flex-col gap-2">
+                {/* Edit Form */}
+                {editingId === item.id && (
+                  <div className="mt-3 p-3 bg-muted/40 border border-border/60 rounded-lg flex flex-col gap-2">
+                    <div className="space-y-1.5">
+                      <Label>Title</Label>
+                      <Input
+                        value={item.title}
+                        onChange={e => updateItem(item.id, { title: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Description</Label>
+                      <Textarea
+                        rows={2}
+                        value={item.description}
+                        onChange={e => updateItem(item.id, { description: e.target.value })}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label>Title</Label>
-                        <Input
-                          value={item.title}
-                          onChange={e => updateItem(item.id, { title: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Description</Label>
-                        <Textarea
-                          rows={2}
-                          value={item.description}
-                          onChange={e => updateItem(item.id, { description: e.target.value })}
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1.5">
-                          <Label>Status</Label>
-                          <Select
-                            value={item.status}
-                            onValueChange={value =>
-                              updateItem(item.id, { status: value as ActionItem['status'] })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.entries(ACTION_ITEM_STATUS_CONFIG).map(([value, config]) => (
-                                <SelectItem key={value} value={value}>
-                                  {config.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label>Priority</Label>
-                          <Select
-                            value={item.priority}
-                            onValueChange={value =>
-                              updateItem(item.id, { priority: value as ActionItem['priority'] })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.entries(ACTION_ITEM_PRIORITY_CONFIG).map(
-                                ([value, config]) => (
-                                  <SelectItem key={value} value={value}>
-                                    {config.label}
-                                  </SelectItem>
-                                )
-                              )}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                      {users.length > 0 && (
-                        <div className="space-y-1.5">
-                          <Label>Owner</Label>
-                          <Select
-                            value={item.owner || '_unassigned'}
-                            onValueChange={value =>
-                              updateItem(item.id, {
-                                owner: value === '_unassigned' ? undefined : value,
-                              })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Unassigned" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="_unassigned">Unassigned</SelectItem>
-                              {users.map(user => (
-                                <SelectItem key={user.id} value={user.id}>
-                                  {user.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                      <div className="space-y-1.5">
-                        <Label>Due Date</Label>
-                        <Input
-                          type="date"
-                          value={
-                            item.dueDate ? new Date(item.dueDate).toISOString().split('T')[0] : ''
+                        <Label>Status</Label>
+                        <Select
+                          value={item.status}
+                          onValueChange={value =>
+                            updateItem(item.id, { status: value as ActionItem['status'] })
                           }
-                          onChange={e => updateItem(item.id, { dueDate: e.target.value })}
-                        />
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(ACTION_ITEM_STATUS_CONFIG).map(([value, config]) => (
+                              <SelectItem key={value} value={value}>
+                                {config.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Priority</Label>
+                        <Select
+                          value={item.priority}
+                          onValueChange={value =>
+                            updateItem(item.id, { priority: value as ActionItem['priority'] })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(ACTION_ITEM_PRIORITY_CONFIG).map(([value, config]) => (
+                              <SelectItem key={value} value={value}>
+                                {config.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+                    {users.length > 0 && (
+                      <div className="space-y-1.5">
+                        <Label>Owner</Label>
+                        <Select
+                          value={item.owner || '_unassigned'}
+                          onValueChange={value =>
+                            updateItem(item.id, {
+                              owner: value === '_unassigned' ? undefined : value,
+                            })
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Unassigned" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="_unassigned">Unassigned</SelectItem>
+                            {users.map(user => (
+                              <SelectItem key={user.id} value={user.id}>
+                                {user.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <Label>Due Date</Label>
+                      <Input
+                        type="date"
+                        value={
+                          item.dueDate ? new Date(item.dueDate).toISOString().split('T')[0] : ''
+                        }
+                        onChange={e => updateItem(item.id, { dueDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

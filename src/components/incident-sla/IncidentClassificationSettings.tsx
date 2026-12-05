@@ -23,7 +23,7 @@ import {
   defaultAlertClassification,
   type AlertSeverity,
 } from '@/lib/incidents/classification-contract';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Tags } from 'lucide-react';
 
 type Priority = (typeof INCIDENT_PRIORITIES)[number];
 type Urgency = 'HIGH' | 'MEDIUM' | 'LOW';
@@ -300,6 +300,7 @@ export default function IncidentClassificationSettings({
   return (
     <SettingsSection
       title="Alert classification"
+      icon={<Tags className="h-4 w-4" />}
       description="Map alert severity to notification urgency and, optionally, a response priority."
       action={
         <Badge variant="outline" size="sm" className="font-mono">

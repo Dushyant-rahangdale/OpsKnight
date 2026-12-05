@@ -54,6 +54,8 @@ export function Breadcrumbs({ items, className }: { items: BreadcrumbItem[]; cla
  */
 export const pageHeaderActionClass =
   'border border-zinc-700/80 bg-zinc-800/90 text-zinc-100 shadow-2xs hover:bg-zinc-700 hover:text-white active:bg-zinc-600 focus-visible:ring-zinc-400 focus-visible:ring-offset-zinc-950';
+export const heroPrimaryActionClass =
+  'h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 shrink-0 select-none cursor-pointer';
 export const pageHeaderBadgeClass =
   'inline-flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-800/80 px-2.5 py-0.5 text-xs font-medium text-zinc-100 tabular-nums';
 

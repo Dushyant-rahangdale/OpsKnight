@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useId, useState, useTransition } from 'react';
+import { Users } from 'lucide-react';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
+import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
+import { NativeCheckbox } from '@/components/ui/NativeCheckbox';
 import { NativeSelect } from '@/components/automation/authoring/primitives';
 import {
   searchWarRoomAutoAddPeople,
@@ -102,6 +105,14 @@ export default function WarRoomAutoAddCard({
       ))}
       <SettingsSection
         title="Always add to the war room"
+        icon={<Users className="h-4 w-4" />}
+        badge={
+          chosen.size > 0 ? (
+            <Badge variant="info" size="xs" className="tabular-nums">
+              {chosen.size} selected
+            </Badge>
+          ) : undefined
+        }
         description="These people join every new war room for this service, on top of the assignee, role holders and on-call. Their account email must match their Slack or Teams account."
         contentClassName="space-y-4 py-4"
         footer={
@@ -152,21 +163,21 @@ export default function WarRoomAutoAddCard({
             onChange={e => setFilter(e.target.value)}
             disabled={!canManage}
           />
-          <fieldset className="max-h-60 overflow-auto rounded-md border border-border">
+          <fieldset className="max-h-60 overflow-auto rounded-lg border border-border/80 bg-muted/10">
             <legend className="sr-only">People to add</legend>
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/80">
               {shown.map(p => (
                 <li key={p.id}>
-                  <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/40">
-                    <input
-                      type="checkbox"
+                  <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/40 has-[input:checked]:bg-primary/[0.05]">
+                    <NativeCheckbox
                       checked={chosen.has(p.id)}
                       onChange={() => toggle(p.id)}
                       disabled={!canManage}
-                      className="h-4 w-4 shrink-0 accent-primary"
                     />
                     <span className="min-w-0">
-                      <span className="block truncate text-foreground">{p.name || p.email}</span>
+                      <span className="block truncate font-medium text-foreground">
+                        {p.name || p.email}
+                      </span>
                       {p.name && (
                         <span className="block truncate text-xs text-muted-foreground">
                           {p.email}

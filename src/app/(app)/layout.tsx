@@ -38,6 +38,7 @@ import { getRequestActorContext } from '@/lib/request-actor-context';
 import AuthenticatedClientProviders from '@/components/auth/AuthenticatedClientProviders';
 import { AccessProvider } from '@/components/access/AccessProvider';
 import ElevatedAccessBanner from '@/components/access/ElevatedAccessBanner';
+import { BreadcrumbLabelProvider } from '@/components/navigation/BreadcrumbLabelContext';
 import { getAccessSnapshot } from '@/lib/access/server';
 import AccountThemeSync from '@/components/theme/AccountThemeSync';
 import StatusBar from '@/components/layout/StatusBar';
@@ -155,102 +156,104 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <SidebarProvider
                 initialCollapsed={sidebarCookie === undefined ? undefined : sidebarCookie === '1'}
               >
-                <IncidentCreationModalProvider>
-                  <RouteAwareRealtimeProvider>
-                    <IncidentAlertProvider>
-                      <GlobalKeyboardHandlerWrapper />
-                      <SkipLinks />
-                      <div className="app-shell flex min-h-screen flex-col">
-                        <AppHeader>
-                          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-                            <BrandLockup variant="header" className="shrink-0" />
-                            <div className="mx-0.5 hidden h-4 w-px bg-slate-800 sm:block sm:mx-1" />
-                            <SidebarTrigger />
-                            <div className="hidden min-w-0 sm:block">
-                              <OperationalStatus
-                                tone={activeShell.systemStatus}
-                                label={activeShell.statusLabel}
-                                detail={activeShell.statusDetail}
-                                criticalCount={activeShell.incidentCounts.high}
-                                mediumCount={activeShell.incidentCounts.medium}
-                                lowCount={activeShell.incidentCounts.low}
-                                scoped={activeShell.accessContext.mode === 'SCOPED'}
-                                countsUnavailable={
-                                  activeShell.incidentCountsUnavailable === true &&
-                                  activeShell.accessContextUnavailable !== true
-                                }
+                <BreadcrumbLabelProvider>
+                  <IncidentCreationModalProvider>
+                    <RouteAwareRealtimeProvider>
+                      <IncidentAlertProvider>
+                        <GlobalKeyboardHandlerWrapper />
+                        <SkipLinks />
+                        <div className="app-shell flex min-h-screen flex-col">
+                          <AppHeader>
+                            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                              <BrandLockup variant="header" className="shrink-0" />
+                              <div className="mx-0.5 hidden h-4 w-px bg-slate-800 sm:block sm:mx-1" />
+                              <SidebarTrigger />
+                              <div className="hidden min-w-0 sm:block">
+                                <OperationalStatus
+                                  tone={activeShell.systemStatus}
+                                  label={activeShell.statusLabel}
+                                  detail={activeShell.statusDetail}
+                                  criticalCount={activeShell.incidentCounts.high}
+                                  mediumCount={activeShell.incidentCounts.medium}
+                                  lowCount={activeShell.incidentCounts.low}
+                                  scoped={activeShell.accessContext.mode === 'SCOPED'}
+                                  countsUnavailable={
+                                    activeShell.incidentCountsUnavailable === true &&
+                                    activeShell.accessContextUnavailable !== true
+                                  }
+                                />
+                              </div>
+                              <div className="hidden xl:block">
+                                <TopbarBreadcrumbs hideInSettings />
+                              </div>
+                            </div>
+                            {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
+                            <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 min-[769px]:flex">
+                              <SidebarSearch />
+                            </div>
+                            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
+                              <Suspense fallback={null}>
+                                <AttentionBadge actor={requestContext.actor} />
+                              </Suspense>
+                              <TopbarNotifications />
+                              <QuickActions canCreate={canCreate} />
+                              <TopbarUserMenu
+                                name={userName}
+                                email={userEmail}
+                                role={userRole}
+                                avatarUrl={userAvatar}
+                                gender={userGender}
+                                userId={userId}
+                                legalNotice={<LegalSourceNotice />}
                               />
                             </div>
-                            <div className="hidden xl:block">
-                              <TopbarBreadcrumbs hideInSettings />
+                          </AppHeader>
+                          {/* A docked assistant sets --squire-dock-width; the content row makes room for it. */}
+                          <div className="relative flex min-h-0 flex-1 pt-14 lg:pr-(--squire-dock-width,0px)">
+                            <Sidebar
+                              userName={userName}
+                              userEmail={userEmail}
+                              userRole={userRole}
+                              userAvatar={userAvatar}
+                              userGender={userGender}
+                              userId={userId}
+                              initialActiveCount={
+                                activeShell.incidentCountsUnavailable
+                                  ? undefined
+                                  : activeShell.incidentCounts.active
+                              }
+                              initialStatusPages={activeShell.statusPages}
+                              initialIsStatusPageAdmin={activeShell.isStatusPageAdmin}
+                            />
+                            <div className="content-shell flex-1">
+                              <ContentScrollReset />
+                              <ElevatedAccessBanner />
+                              <GlobalIncidentBanner />
+                              <main id="main-content" className="page-shell pb-20 sm:pb-16">
+                                {children}
+                              </main>
                             </div>
                           </div>
-                          {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
-                          <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 min-[769px]:flex">
-                            <SidebarSearch />
-                          </div>
-                          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
-                            <Suspense fallback={null}>
-                              <AttentionBadge actor={requestContext.actor} />
-                            </Suspense>
-                            <TopbarNotifications />
-                            <QuickActions canCreate={canCreate} />
-                            <TopbarUserMenu
-                              name={userName}
-                              email={userEmail}
-                              role={userRole}
-                              avatarUrl={userAvatar}
-                              gender={userGender}
-                              userId={userId}
-                              legalNotice={<LegalSourceNotice />}
-                            />
-                          </div>
-                        </AppHeader>
-                        {/* A docked assistant sets --squire-dock-width; the content row makes room for it. */}
-                        <div className="relative flex min-h-0 flex-1 pt-14 lg:pr-(--squire-dock-width,0px)">
-                          <Sidebar
-                            userName={userName}
-                            userEmail={userEmail}
-                            userRole={userRole}
-                            userAvatar={userAvatar}
-                            userGender={userGender}
-                            userId={userId}
-                            initialActiveCount={
-                              activeShell.incidentCountsUnavailable
-                                ? undefined
-                                : activeShell.incidentCounts.active
-                            }
-                            initialStatusPages={activeShell.statusPages}
-                            initialIsStatusPageAdmin={activeShell.isStatusPageAdmin}
+                          <StatusBar
+                            shifts={statusBar.shifts}
+                            counts={statusBar.counts}
+                            health={statusBar.health}
+                            renderedAt={statusBar.renderedAt}
                           />
-                          <div className="content-shell flex-1">
-                            <ContentScrollReset />
-                            <ElevatedAccessBanner />
-                            <GlobalIncidentBanner />
-                            <main id="main-content" className="page-shell">
-                              {children}
-                            </main>
-                          </div>
                         </div>
-                        <StatusBar
-                          shifts={statusBar.shifts}
-                          counts={statusBar.counts}
-                          health={statusBar.health}
-                          renderedAt={statusBar.renderedAt}
-                        />
-                      </div>
-                      <CreateIncidentModal />
-                      <Suspense fallback={null}>
-                        <SquireMount
-                          shifts={statusBar.shifts}
-                          counts={statusBar.counts}
-                          health={statusBar.health}
-                          userName={userName}
-                        />
-                      </Suspense>
-                    </IncidentAlertProvider>
-                  </RouteAwareRealtimeProvider>
-                </IncidentCreationModalProvider>
+                        <CreateIncidentModal />
+                        <Suspense fallback={null}>
+                          <SquireMount
+                            shifts={statusBar.shifts}
+                            counts={statusBar.counts}
+                            health={statusBar.health}
+                            userName={userName}
+                          />
+                        </Suspense>
+                      </IncidentAlertProvider>
+                    </RouteAwareRealtimeProvider>
+                  </IncidentCreationModalProvider>
+                </BreadcrumbLabelProvider>
               </SidebarProvider>
             </UserAvatarProvider>
           </TimezoneProvider>

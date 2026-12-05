@@ -4,7 +4,7 @@
 import { createContext, useContext, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Trash2 } from 'lucide-react';
+import { CheckCircle2, Circle, Layers, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Textarea } from '@/components/ui/shadcn/textarea';
@@ -33,7 +33,11 @@ import {
 
 import { MultiPicker, type Option } from './MultiPicker';
 import { LinkRowsField, TagChipsField, UnsavedChangesGuard } from './BusinessServiceFormFields';
-import { LIFECYCLE_LABEL } from '@/components/business-service/HealthBadge';
+import {
+  CRITICALITY_HINT,
+  CRITICALITY_LABEL,
+  LIFECYCLE_LABEL,
+} from '@/components/business-service/HealthBadge';
 
 export type BusinessServiceFormValue = {
   id?: string;
@@ -141,10 +145,11 @@ const EMPTY: BusinessServiceFormValue = {
 const LIFECYCLES = ['ACTIVE', 'BETA', 'DEPRECATED', 'RETIRED'] as const;
 const ADVANCED_IDS = ['bs-quorum-partial', 'bs-quorum-major', 'bs-hops'];
 const SECTIONS = [
-  ['#bs-sec-basics', 'Basics'],
-  ['#bs-sec-ownership', 'Ownership and SLO'],
-  ['#bs-sec-customers', 'Customer impact'],
-  ['#bs-sec-impact', 'What counts as impact'],
+  ['#bs-sec-basics', 'Identity & tier'],
+  ['#bs-sec-members', 'Services & graph'],
+  ['#bs-sec-ownership', 'Ownership & SLO'],
+  ['#bs-sec-customers', 'Business impact'],
+  ['#bs-sec-impact', 'Health rules'],
   ['#bs-sec-people', 'Followers'],
 ] as const;
 const pct = (text: string) => (text.trim() === '' ? null : Number(text));
@@ -478,6 +483,26 @@ export default function BusinessServiceForm({
     router.refresh();
   };
 
+  const selectedTeamName = teams.find(t => t.id === value.ownerTeamId)?.name ?? null;
+  const parsedTags = value.tagsText
+    .split(',')
+    .map(t => t.trim())
+    .filter(Boolean);
+  const setupChecks = [
+    { href: '#bs-sec-basics', label: 'Service identity', done: value.name.trim().length > 0 },
+    { href: '#bs-sec-basics', label: 'Criticality tier', done: Boolean(value.criticality) },
+    {
+      href: '#bs-sec-members',
+      label: 'Technical services',
+      done: value.memberServiceIds.length > 0,
+    },
+    { href: '#bs-sec-ownership', label: 'Owner team', done: Boolean(value.ownerTeamId) },
+    { href: '#bs-sec-ownership', label: 'SLO target', done: Boolean(value.sloTarget.trim()) },
+  ];
+  const completenessPct = Math.round(
+    (setupChecks.filter(item => item.done).length / setupChecks.length) * 100
+  );
+
   return (
     <FormErrorsContext.Provider value={{ errors, clear }}>
       <form onSubmit={submit} className="space-y-6" noValidate>
@@ -488,26 +513,26 @@ export default function BusinessServiceForm({
           Skip to save
         </a>
         <UnsavedChangesGuard dirty={dirty && !isPending} />
-        <nav
-          aria-label="Form sections"
-          className="sticky top-0 z-20 -mx-1 flex flex-wrap gap-x-4 gap-y-1 border-b bg-background/95 px-1 py-2 text-sm backdrop-blur supports-[backdrop-filter]:bg-background/80"
-        >
+
+        {/* Mobile inline jump bar (no sticky overlays colliding with Ask Squire) */}
+        <nav aria-label="Form sections" className="flex flex-wrap gap-1.5 lg:hidden">
           {SECTIONS.map(([href, label]) => (
             <a
               key={href}
               href={href}
-              className="font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               {label}
             </a>
           ))}
         </nav>
+
         {(error || Object.keys(errors).length > 0) && (
           <div
             role="alert"
-            className={cn('rounded-lg border px-3 py-2 text-sm', toneClasses('critical').soft)}
+            className={cn('rounded-lg border px-4 py-3 text-sm', toneClasses('critical').soft)}
           >
-            <p className="font-medium">{error}</p>
+            {error && <p className="font-medium">{error}</p>}
             {Object.keys(errors).length > 0 && (
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
                 {Object.entries(errors).map(([id, message]) => (
@@ -521,608 +546,787 @@ export default function BusinessServiceForm({
             )}
           </div>
         )}
-        <section
-          id="bs-sec-basics"
-          aria-labelledby="bs-basics-heading"
-          className="grid scroll-mt-20 gap-6 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:grid-cols-2"
-        >
-          <div className="lg:col-span-2">
-            <h2 id="bs-basics-heading" className="text-sm font-semibold">
-              Basics
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              What it is, how critical it is, who owns it and which technical services it is made
-              of.
-            </p>
-          </div>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="bs-name" className="text-sm font-semibold">
-                Name
-              </label>
-              <Input
-                id="bs-name"
-                value={value.name}
-                onChange={event => {
-                  clear('bs-name');
-                  set('name', event.target.value);
-                }}
-                placeholder="Checkout"
-                maxLength={120}
-                required
-                {...errorProps(errors, 'bs-name')}
-              />
-              <FieldError id="bs-name" />
-              <p className="text-xs text-muted-foreground">
-                What customers call it. Shown on status pages and in incident impacts.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="bs-description" className="text-sm font-semibold">
-                Description <span className="font-normal text-muted-foreground">(optional)</span>
-              </label>
-              <Textarea
-                id="bs-description"
-                value={value.description}
-                onChange={event => set('description', event.target.value)}
-                placeholder="Cart, payment and order confirmation on web and mobile."
-                maxLength={2000}
-                rows={3}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="bs-summary" className="text-sm font-semibold">
-                Status page summary{' '}
-                <span className="font-normal text-muted-foreground">(optional)</span>
-              </label>
-              <Textarea
-                id="bs-summary"
-                value={value.statusPageSummary}
-                onChange={event => set('statusPageSummary', event.target.value)}
-                placeholder="Plain-language description for customers."
-                maxLength={500}
-                rows={2}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="bs-links" className="text-sm font-semibold">
-                Links <span className="font-normal text-muted-foreground">(optional)</span>
-              </label>
-              <LinkRowsField
-                id="bs-links"
-                text={value.linksText}
-                onChange={next => {
-                  clear('bs-links');
-                  set('linksText', next);
-                }}
-                invalid={Boolean(errors['bs-links'])}
-                describedBy={errors['bs-links'] ? 'bs-links-error' : undefined}
-              />
-              <FieldError id="bs-links" />
-              <p className="text-xs text-muted-foreground">Runbooks, dashboards, docs.</p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label htmlFor="bs-criticality" className="text-sm font-semibold">
-                  Criticality
-                </label>
-                <Select
-                  value={value.criticality || NO_TEAM}
-                  onValueChange={next =>
-                    set(
-                      'criticality',
-                      next === NO_TEAM ? '' : (next as BusinessServiceFormValue['criticality'])
-                    )
-                  }
-                >
-                  <SelectTrigger id="bs-criticality">
-                    <SelectValue placeholder="Not set" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_TEAM}>Not set</SelectItem>
-                    {CRITICALITIES.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Primary Authoring Studio */}
+          <div className="min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-xs divide-y divide-border lg:col-span-8">
+            {/* 1. Identity & Tier */}
+            <section
+              id="bs-sec-basics"
+              aria-labelledby="bs-basics-heading"
+              className="scroll-mt-6 space-y-4 p-5 sm:p-6"
+            >
+              <div>
+                <h2 id="bs-basics-heading" className="text-base font-semibold text-foreground">
+                  Basics
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Customer-facing name, public status copy, tier, and owning team.
+                </p>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="bs-team" className="text-sm font-semibold">
-                  Owner team
-                </label>
-                <Select
-                  value={value.ownerTeamId || NO_TEAM}
-                  onValueChange={next => set('ownerTeamId', next === NO_TEAM ? '' : next)}
-                >
-                  <SelectTrigger id="bs-team">
-                    <SelectValue placeholder="No owner" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_TEAM}>No owner</SelectItem>
-                    {teams.map(team => (
-                      <SelectItem key={team.id} value={team.id}>
-                        {team.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-          <div className="space-y-4">
-            <TeamBulkAdd teams={teams} onAdd={addTeamServices} />
-            <MultiPicker
-              label="Technical services"
-              description="Open incidents on these services, and on what they depend on, set its status."
-              options={serviceOptions}
-              kind="services"
-              value={value.memberServiceIds}
-              onChange={next => set('memberServiceIds', next)}
-              emptyText="No services match."
-              rowAddon={option => {
-                const critical = !value.nonCriticalServiceIds.includes(option.id);
-                return (
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        'w-[4.75rem] text-right text-xs',
-                        critical ? 'font-medium text-foreground' : 'text-muted-foreground'
-                      )}
-                    >
-                      {critical ? 'Critical' : 'Non-critical'}
-                    </span>
-                    <Switch
-                      checked={critical}
-                      aria-label={`${option.name} is critical (can take this business service down)`}
-                      onCheckedChange={next =>
+
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="bs-name" className="text-sm font-semibold">
+                    Name
+                  </label>
+                  <Input
+                    id="bs-name"
+                    value={value.name}
+                    onChange={event => {
+                      clear('bs-name');
+                      set('name', event.target.value);
+                    }}
+                    placeholder="Checkout"
+                    maxLength={120}
+                    required
+                    {...errorProps(errors, 'bs-name')}
+                  />
+                  <FieldError id="bs-name" />
+                  <p className="text-xs text-muted-foreground">
+                    Shown on status pages and incident impact reports.
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label htmlFor="bs-criticality" className="text-sm font-semibold">
+                      Criticality
+                    </label>
+                    <Select
+                      value={value.criticality || NO_TEAM}
+                      onValueChange={next =>
                         set(
-                          'nonCriticalServiceIds',
-                          next
-                            ? value.nonCriticalServiceIds.filter(
-                                serviceId => serviceId !== option.id
-                              )
-                            : [...value.nonCriticalServiceIds, option.id]
+                          'criticality',
+                          next === NO_TEAM ? '' : (next as BusinessServiceFormValue['criticality'])
                         )
                       }
+                    >
+                      <SelectTrigger id="bs-criticality">
+                        <SelectValue placeholder="Not set" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_TEAM}>Not set</SelectItem>
+                        {CRITICALITIES.map(option => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="bs-team" className="text-sm font-semibold">
+                      Owner team
+                    </label>
+                    <Select
+                      value={value.ownerTeamId || NO_TEAM}
+                      onValueChange={next => set('ownerTeamId', next === NO_TEAM ? '' : next)}
+                    >
+                      <SelectTrigger id="bs-team">
+                        <SelectValue placeholder="No owner" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_TEAM}>No owner</SelectItem>
+                        {teams.map(team => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label htmlFor="bs-description" className="text-sm font-semibold">
+                      Description{' '}
+                      <span className="font-normal text-muted-foreground">(optional)</span>
+                    </label>
+                    <Textarea
+                      id="bs-description"
+                      value={value.description}
+                      onChange={event => set('description', event.target.value)}
+                      placeholder="Cart, payment and order confirmation across web and mobile."
+                      maxLength={2000}
+                      rows={3}
                     />
-                  </span>
-                );
-              }}
-            />
-          </div>
-        </section>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="bs-summary" className="text-sm font-semibold">
+                      Status page summary{' '}
+                      <span className="font-normal text-muted-foreground">(optional)</span>
+                    </label>
+                    <Textarea
+                      id="bs-summary"
+                      value={value.statusPageSummary}
+                      onChange={event => set('statusPageSummary', event.target.value)}
+                      placeholder="Plain-language summary for external status pages."
+                      maxLength={500}
+                      rows={3}
+                    />
+                  </div>
+                </div>
 
-        <section
-          id="bs-sec-ownership"
-          aria-labelledby="bs-catalog-heading"
-          className="scroll-mt-20 grid gap-6 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:grid-cols-2"
-        >
-          <div className="space-y-4">
-            <div>
-              <h2 id="bs-catalog-heading" className="text-sm font-semibold">
-                Ownership and SLO
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                All optional. Used for the catalog scorecard, the error budget and who is on call.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <PickField
-                id="bs-owner-user"
-                label="Owner (person)"
-                none="No person"
-                value={value.ownerUserId}
-                options={users}
-                onChange={next => set('ownerUserId', next)}
-              />
-              <PickField
-                id="bs-policy"
-                label="Escalation policy"
-                none="None"
-                value={value.escalationPolicyId}
-                options={escalationPolicies}
-                onChange={next => set('escalationPolicyId', next)}
-              />
-            </div>
-            <TextField
-              id="bs-contact"
-              label="Contact channel"
-              value={value.contactChannel}
-              placeholder="#checkout-oncall"
-              maxLength={200}
-              onChange={next => set('contactChannel', next)}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="bs-slo"
-                label="SLO target (%)"
-                value={value.sloTarget}
-                placeholder="99.9"
-                inputMode="decimal"
-                onChange={next => set('sloTarget', next)}
-              />
-              <PickField
-                id="bs-slo-window"
-                label="SLO window"
-                none="30 days"
-                value={value.sloWindowDays === '30' ? '' : value.sloWindowDays}
-                options={[
-                  { id: '7', name: '7 days' },
-                  { id: '90', name: '90 days' },
-                ]}
-                onChange={next => set('sloWindowDays', (next || '30') as '7' | '30' | '90')}
-              />
-            </div>
-          </div>
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="bs-environment"
-                label="Environment"
-                value={value.environment}
-                placeholder="production"
-                maxLength={40}
-                onChange={next => set('environment', next)}
-              />
-              <PickField
-                id="bs-lifecycle"
-                label="Lifecycle"
-                none={LIFECYCLE_LABEL.ACTIVE}
-                value={value.lifecycle === 'ACTIVE' ? '' : value.lifecycle}
-                options={LIFECYCLES.filter(l => l !== 'ACTIVE').map(l => ({
-                  id: l,
-                  name: LIFECYCLE_LABEL[l],
-                }))}
-                onChange={next => set('lifecycle', (next || 'ACTIVE') as typeof value.lifecycle)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="bs-tags" className="text-sm font-semibold">
-                Tags
-              </label>
-              <TagChipsField
-                id="bs-tags"
-                text={value.tagsText}
-                onChange={next => set('tagsText', next)}
-              />
-              <p className="text-xs text-muted-foreground">Press Enter or a comma to add a tag.</p>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="bs-attributes" className="text-sm font-semibold">
-                Custom attributes
-              </label>
-              <Textarea
-                id="bs-attributes"
-                value={value.attributesText}
-                onChange={event => {
-                  clear('bs-attributes');
-                  set('attributesText', event.target.value);
-                }}
-                placeholder="cost_center = 4410"
-                rows={3}
-                {...errorProps(errors, 'bs-attributes')}
-              />
-              <FieldError id="bs-attributes" />
-              <p className="text-xs text-muted-foreground">One key = value per line, up to 20.</p>
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <Checkbox
-                id="bs-reviewed"
-                checked={value.markReviewed}
-                onCheckedChange={checked => set('markReviewed', checked === true)}
-              />
-              <label htmlFor="bs-reviewed">Mark as reviewed today</label>
-            </div>
-          </div>
-        </section>
+                <div className="space-y-1.5">
+                  <label htmlFor="bs-links" className="text-sm font-semibold">
+                    Links <span className="font-normal text-muted-foreground">(optional)</span>
+                  </label>
+                  <LinkRowsField
+                    id="bs-links"
+                    text={value.linksText}
+                    onChange={next => {
+                      clear('bs-links');
+                      set('linksText', next);
+                    }}
+                    invalid={Boolean(errors['bs-links'])}
+                    describedBy={errors['bs-links'] ? 'bs-links-error' : undefined}
+                  />
+                  <FieldError id="bs-links" />
+                  <p className="text-xs text-muted-foreground">
+                    Runbooks, dashboards, or architecture docs.
+                  </p>
+                </div>
+              </div>
+            </section>
 
-        <section
-          id="bs-sec-customers"
-          aria-labelledby="bs-customer-heading"
-          className="scroll-mt-20 grid gap-6 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:grid-cols-2"
-        >
-          <div className="space-y-4">
-            <div>
-              <h2 id="bs-customer-heading" className="text-sm font-semibold">
-                Customer impact
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Used to estimate what downtime costs and to lift health when customers report
-                problems. All optional.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="bs-revenue"
-                label="Revenue per hour of downtime"
-                value={value.revenuePerHour ?? ''}
-                placeholder="12000.00"
-                inputMode="decimal"
-                onChange={next => set('revenuePerHour', next)}
-              />
-              <TextField
-                id="bs-currency"
-                label="Currency"
-                value={value.currency ?? 'USD'}
-                maxLength={3}
-                placeholder="USD"
-                onChange={next => set('currency', next.toUpperCase())}
-              />
-            </div>
-            <TextField
-              id="bs-customers"
-              label="Total customers"
-              value={value.customersTotal ?? ''}
-              placeholder="250000"
-              inputMode="numeric"
-              onChange={next => set('customersTotal', next)}
-            />
-          </div>
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="bs-report-threshold"
-                label="Customer reports to degrade"
-                value={value.customerReportThreshold ?? ''}
-                placeholder="Off"
-                inputMode="numeric"
-                onChange={next => set('customerReportThreshold', next)}
-              />
-              <TextField
-                id="bs-report-window"
-                label="Within (minutes)"
-                value={value.customerReportWindowMinutes ?? ''}
-                placeholder="60"
-                inputMode="numeric"
-                onChange={next => set('customerReportWindowMinutes', next)}
-              />
-            </div>
-            <TextField
-              id="bs-review-interval"
-              label="Review every (days)"
-              value={value.reviewIntervalDays ?? ''}
-              placeholder="180"
-              inputMode="numeric"
-              onChange={next => set('reviewIntervalDays', next)}
-            />
-          </div>
-        </section>
-
-        <section
-          id="bs-sec-impact"
-          aria-labelledby="bs-impact-heading"
-          className="scroll-mt-20 grid gap-6 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:grid-cols-2"
-        >
-          <div className="space-y-4">
-            <div>
-              <h2 id="bs-impact-heading" className="text-sm font-semibold">
-                What counts as impact
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Incidents below these thresholds do not change its health. Leave them on the tier
-                default unless this business service needs its own rule. Non-critical services (set
-                in the list above) can only make it degraded.
-              </p>
-              {!value.criticality && (
-                <p className="mt-1 text-xs text-status-elevated" role="note">
-                  Criticality is not set, so every open incident on a member counts as impact. Pick
-                  a tier to filter low-urgency noise.
-                </p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label htmlFor="bs-urgency" className="text-sm font-semibold">
-                  Minimum urgency
-                </label>
-                <Select
-                  value={value.impactMinUrgency || DEFAULT}
-                  onValueChange={next =>
-                    set(
-                      'impactMinUrgency',
-                      next === DEFAULT ? '' : (next as BusinessServiceFormValue['impactMinUrgency'])
-                    )
-                  }
-                >
-                  <SelectTrigger id="bs-urgency">
-                    <SelectValue placeholder="Tier default" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT}>Tier default</SelectItem>
-                    {URGENCIES.map(option => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="bs-priority" className="text-sm font-semibold">
-                  Lowest priority
-                </label>
-                <Select
-                  value={value.impactMaxPriority || DEFAULT}
-                  onValueChange={next => set('impactMaxPriority', next === DEFAULT ? '' : next)}
-                >
-                  <SelectTrigger id="bs-priority">
-                    <SelectValue placeholder="Tier default" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT}>Tier default</SelectItem>
-                    {PRIORITIES.map(priority => (
-                      <SelectItem key={priority} value={priority}>
-                        {priority} and more severe
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="flex items-start justify-between gap-4 rounded-md border border-border p-3">
-              <div className="space-y-0.5">
-                <label htmlFor="bs-auto-publish" className="text-sm font-semibold">
-                  Publish status page updates automatically
-                </label>
-                <p id="bs-auto-publish-hint" className="text-xs text-muted-foreground">
-                  When this business service becomes impacted or recovers, OpsKnight drafts an
-                  update on every status page that shows it. Turn this on to publish those updates
-                  without waiting for approval. Best kept for Tier 0 services.
-                </p>
-              </div>
-              <Switch
-                id="bs-auto-publish"
-                aria-describedby="bs-auto-publish-hint"
-                checked={value.autoPublishStatusUpdates ?? false}
-                onCheckedChange={next => set('autoPublishStatusUpdates', next)}
-              />
-            </div>
-            <details
-              open={advancedOpen}
-              onToggle={event => setAdvancedOpen(event.currentTarget.open)}
-              className="rounded-lg border px-3 py-2"
+            {/* 2. Technical Services & Dependencies */}
+            <section
+              id="bs-sec-members"
+              aria-labelledby="bs-members-heading"
+              className="scroll-mt-6 space-y-5 p-5 sm:p-6"
             >
-              <summary className="cursor-pointer select-none text-sm font-semibold">
-                Advanced: quorum and dependency depth
-              </summary>
-              <div className="mt-3 space-y-3">
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <TextField
-                    id="bs-quorum-partial"
-                    label="Partial at (% down)"
-                    value={value.quorumPartialPct}
-                    placeholder="50"
-                    inputMode="numeric"
-                    onChange={next => set('quorumPartialPct', next)}
-                  />
-                  <TextField
-                    id="bs-quorum-major"
-                    label="Major at (% down)"
-                    value={value.quorumMajorPct}
-                    placeholder="100"
-                    inputMode="numeric"
-                    onChange={next => set('quorumMajorPct', next)}
-                  />
-                  <TextField
-                    id="bs-hops"
-                    label="Dependency hops (1-5)"
-                    value={value.dependencyHopDepth}
-                    inputMode="numeric"
-                    onChange={next => set('dependencyHopDepth', next)}
+              <div>
+                <h2 id="bs-members-heading" className="text-base font-semibold text-foreground">
+                  Services &amp; Dependencies
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Link technical services and upstream business capabilities driving live status.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <TeamBulkAdd teams={teams} onAdd={addTeamServices} />
+                <MultiPicker
+                  label="Technical services"
+                  description="Open incidents on these services roll up into this business capability."
+                  options={serviceOptions}
+                  kind="services"
+                  value={value.memberServiceIds}
+                  onChange={next => set('memberServiceIds', next)}
+                  emptyText="No services match."
+                  rowAddon={option => {
+                    const critical = !value.nonCriticalServiceIds.includes(option.id);
+                    return (
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden
+                          className={cn(
+                            'text-xs',
+                            critical ? 'font-medium text-foreground' : 'text-muted-foreground'
+                          )}
+                        >
+                          {critical ? 'Critical' : 'Non-critical'}
+                        </span>
+                        <Switch
+                          checked={critical}
+                          aria-label={`${option.name} is critical (can take this business service down)`}
+                          onCheckedChange={next =>
+                            set(
+                              'nonCriticalServiceIds',
+                              next
+                                ? value.nonCriticalServiceIds.filter(
+                                    serviceId => serviceId !== option.id
+                                  )
+                                : [...value.nonCriticalServiceIds, option.id]
+                            )
+                          }
+                        />
+                      </span>
+                    );
+                  }}
+                />
+                <div className="pt-2">
+                  <MultiPicker
+                    label="Depends on business services"
+                    description="If a supporting capability degrades, this service reflects degraded health."
+                    options={businessServices}
+                    value={value.dependsOnBusinessServiceIds}
+                    onChange={next => set('dependsOnBusinessServiceIds', next)}
+                    emptyText="No other business services."
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Quorum (optional): status follows the share of critical services impacted instead
-                  of the worst one. Hops: how far down its services&apos; dependencies an incident
-                  still counts.
-                </p>
               </div>
-            </details>
-            <ImpactPreviewNote
-              draft={{
-                criticality: value.criticality || null,
-                impactMinUrgency: value.impactMinUrgency || null,
-                impactMaxPriority: value.impactMaxPriority || null,
-                memberServiceIds: value.memberServiceIds,
-              }}
-            />
-          </div>
-          <MultiPicker
-            label="Depends on business services"
-            description="When one of these is impacted, this one is degraded too. A business service cannot depend on itself, directly or in a loop."
-            options={businessServices}
-            value={value.dependsOnBusinessServiceIds}
-            onChange={next => set('dependsOnBusinessServiceIds', next)}
-            emptyText="No other business services."
-          />
-        </section>
+            </section>
 
-        <section
-          id="bs-sec-people"
-          aria-label="Followers and subscribers"
-          className="scroll-mt-20 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6"
-        >
-          <MultiPicker
-            label="Followers"
-            description="People told in plain language when it is affected and when it recovers. In-app only; nobody is paged."
-            options={users}
-            kind="users"
-            value={value.followerUserIds}
-            onChange={next => set('followerUserIds', next)}
-            emptyText="No people match."
-          />
-          <div className="mt-6">
-            <MultiPicker
-              label="Subscriber teams"
-              description="Every member of these teams is told when it is affected."
-              options={teams}
-              value={value.teamSubscriberIds}
-              onChange={next => set('teamSubscriberIds', next)}
-              emptyText="No teams."
-            />
-          </div>
-        </section>
-
-        {canDelete && value.id && (
-          <section
-            aria-labelledby="bs-danger-heading"
-            className={cn('rounded-xl border p-5 sm:p-6', toneClasses('critical').soft)}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 id="bs-danger-heading" className="text-sm font-semibold">
-                  Danger zone
+            {/* 3. Ownership, SLO & Metadata */}
+            <section
+              id="bs-sec-ownership"
+              aria-labelledby="bs-catalog-heading"
+              className="scroll-mt-6 space-y-4 p-5 sm:p-6"
+            >
+              <div>
+                <h2 id="bs-catalog-heading" className="text-base font-semibold text-foreground">
+                  Ownership and SLO
                 </h2>
-                <p className="text-xs">
-                  Deleting removes it from status pages and stops updates to its followers. Its
-                  technical services are not changed.
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Accountable owner, escalation routing, error budget objective, and catalog
+                  metadata.
                 </p>
               </div>
-              <DeleteConfirmDialog
-                title={`Delete ${value.name}?`}
-                description="Status pages stop showing it and its followers stop getting updates. Its technical services are not changed."
-                requireMatchText={value.name}
-                confirmText="Delete business service"
-                onConfirm={remove}
-                disabled={isPending}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={isPending}
-                    className="gap-1.5"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                    Delete business service
-                  </Button>
-                }
-              />
-            </div>
-          </section>
-        )}
 
-        <div
-          id="bs-actions"
-          tabIndex={-1}
-          className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-end gap-2 border-t bg-background/95 px-1 py-3 backdrop-blur focus:outline-hidden supports-[backdrop-filter]:bg-background/80"
-        >
-          {dirty && (
-            <p className="mr-auto text-xs text-muted-foreground" role="status">
-              Unsaved changes
-            </p>
-          )}
-          <Button asChild variant="outline">
-            <Link href={value.id ? `/services/business/${value.id}` : '/services/business'}>
-              Cancel
-            </Link>
-          </Button>
-          <Button type="submit" disabled={isPending} className="gap-1.5">
-            {isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            {value.id ? 'Save changes' : 'Create business service'}
-          </Button>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <PickField
+                  id="bs-owner-user"
+                  label="Owner (person)"
+                  none="No person"
+                  value={value.ownerUserId}
+                  options={users}
+                  onChange={next => set('ownerUserId', next)}
+                />
+                <PickField
+                  id="bs-policy"
+                  label="Escalation policy"
+                  none="None"
+                  value={value.escalationPolicyId}
+                  options={escalationPolicies}
+                  onChange={next => set('escalationPolicyId', next)}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TextField
+                  id="bs-contact"
+                  label="Contact channel"
+                  value={value.contactChannel}
+                  placeholder="#checkout-oncall"
+                  maxLength={200}
+                  onChange={next => set('contactChannel', next)}
+                />
+                <TextField
+                  id="bs-slo"
+                  label="SLO target (%)"
+                  value={value.sloTarget}
+                  placeholder="99.9"
+                  inputMode="decimal"
+                  onChange={next => set('sloTarget', next)}
+                />
+                <PickField
+                  id="bs-slo-window"
+                  label="SLO window"
+                  none="30 days"
+                  value={value.sloWindowDays === '30' ? '' : value.sloWindowDays}
+                  options={[
+                    { id: '7', name: '7 days' },
+                    { id: '90', name: '90 days' },
+                  ]}
+                  onChange={next => set('sloWindowDays', (next || '30') as '7' | '30' | '90')}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  id="bs-environment"
+                  label="Environment"
+                  value={value.environment}
+                  placeholder="production"
+                  maxLength={40}
+                  onChange={next => set('environment', next)}
+                />
+                <PickField
+                  id="bs-lifecycle"
+                  label="Lifecycle"
+                  none={LIFECYCLE_LABEL.ACTIVE}
+                  value={value.lifecycle === 'ACTIVE' ? '' : value.lifecycle}
+                  options={LIFECYCLES.filter(l => l !== 'ACTIVE').map(l => ({
+                    id: l,
+                    name: LIFECYCLE_LABEL[l],
+                  }))}
+                  onChange={next => set('lifecycle', (next || 'ACTIVE') as typeof value.lifecycle)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="bs-tags" className="text-sm font-semibold">
+                  Tags
+                </label>
+                <TagChipsField
+                  id="bs-tags"
+                  text={value.tagsText}
+                  onChange={next => set('tagsText', next)}
+                />
+                <p className="text-xs text-muted-foreground">Press Enter or comma to add a tag.</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="bs-attributes" className="text-sm font-semibold">
+                  Custom attributes
+                </label>
+                <Textarea
+                  id="bs-attributes"
+                  value={value.attributesText}
+                  onChange={event => {
+                    clear('bs-attributes');
+                    set('attributesText', event.target.value);
+                  }}
+                  placeholder="cost_center = 4410"
+                  rows={2}
+                  {...errorProps(errors, 'bs-attributes')}
+                />
+                <FieldError id="bs-attributes" />
+                <p className="text-xs text-muted-foreground">One key = value per line, up to 20.</p>
+              </div>
+
+              <div className="flex items-center gap-2 text-sm pt-1">
+                <Checkbox
+                  id="bs-reviewed"
+                  checked={value.markReviewed}
+                  onCheckedChange={checked => set('markReviewed', checked === true)}
+                />
+                <label htmlFor="bs-reviewed" className="cursor-pointer font-medium">
+                  Mark as reviewed today
+                </label>
+              </div>
+            </section>
+
+            {/* 4. Business Impact & Cost */}
+            <section
+              id="bs-sec-customers"
+              aria-labelledby="bs-customer-heading"
+              className="scroll-mt-6 space-y-4 p-5 sm:p-6"
+            >
+              <div>
+                <h2 id="bs-customer-heading" className="text-base font-semibold text-foreground">
+                  Customer impact
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Optional revenue impact estimate and customer-report degradation threshold.
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TextField
+                  id="bs-revenue"
+                  label="Revenue / hour of downtime"
+                  value={value.revenuePerHour ?? ''}
+                  placeholder="12000.00"
+                  inputMode="decimal"
+                  onChange={next => set('revenuePerHour', next)}
+                />
+                <TextField
+                  id="bs-currency"
+                  label="Currency"
+                  value={value.currency ?? 'USD'}
+                  maxLength={3}
+                  placeholder="USD"
+                  onChange={next => set('currency', next.toUpperCase())}
+                />
+                <TextField
+                  id="bs-customers"
+                  label="Total customers"
+                  value={value.customersTotal ?? ''}
+                  placeholder="250000"
+                  inputMode="numeric"
+                  onChange={next => set('customersTotal', next)}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TextField
+                  id="bs-report-threshold"
+                  label="Customer reports to degrade"
+                  value={value.customerReportThreshold ?? ''}
+                  placeholder="Off"
+                  inputMode="numeric"
+                  onChange={next => set('customerReportThreshold', next)}
+                />
+                <TextField
+                  id="bs-report-window"
+                  label="Within (minutes)"
+                  value={value.customerReportWindowMinutes ?? ''}
+                  placeholder="60"
+                  inputMode="numeric"
+                  onChange={next => set('customerReportWindowMinutes', next)}
+                />
+                <TextField
+                  id="bs-review-interval"
+                  label="Review every (days)"
+                  value={value.reviewIntervalDays ?? ''}
+                  placeholder="180"
+                  inputMode="numeric"
+                  onChange={next => set('reviewIntervalDays', next)}
+                />
+              </div>
+            </section>
+
+            {/* 5. Health Rules & Thresholds */}
+            <section
+              id="bs-sec-impact"
+              aria-labelledby="bs-impact-heading"
+              className="scroll-mt-6 space-y-4 p-5 sm:p-6"
+            >
+              <div>
+                <h2 id="bs-impact-heading" className="text-base font-semibold text-foreground">
+                  What counts as impact
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Filter out low-urgency alerts or automate public status updates when impacted.
+                </p>
+                {!value.criticality && (
+                  <p className="mt-1.5 text-xs text-status-elevated" role="note">
+                    No tier selected — every open incident on a member service affects health until
+                    a tier or filter is set.
+                  </p>
+                )}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="bs-urgency" className="text-sm font-semibold">
+                    Minimum urgency
+                  </label>
+                  <Select
+                    value={value.impactMinUrgency || DEFAULT}
+                    onValueChange={next =>
+                      set(
+                        'impactMinUrgency',
+                        next === DEFAULT
+                          ? ''
+                          : (next as BusinessServiceFormValue['impactMinUrgency'])
+                      )
+                    }
+                  >
+                    <SelectTrigger id="bs-urgency">
+                      <SelectValue placeholder="Tier default" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={DEFAULT}>Tier default</SelectItem>
+                      {URGENCIES.map(option => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="bs-priority" className="text-sm font-semibold">
+                    Lowest priority
+                  </label>
+                  <Select
+                    value={value.impactMaxPriority || DEFAULT}
+                    onValueChange={next => set('impactMaxPriority', next === DEFAULT ? '' : next)}
+                  >
+                    <SelectTrigger id="bs-priority">
+                      <SelectValue placeholder="Tier default" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={DEFAULT}>Tier default</SelectItem>
+                      {PRIORITIES.map(priority => (
+                        <SelectItem key={priority} value={priority}>
+                          {priority} and more severe
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-muted/20 p-3.5">
+                <div className="space-y-0.5">
+                  <label htmlFor="bs-auto-publish" className="text-sm font-semibold cursor-pointer">
+                    Publish status page updates automatically
+                  </label>
+                  <p id="bs-auto-publish-hint" className="text-xs text-muted-foreground">
+                    Automatically publish drafted updates on connected status pages during impact
+                    and recovery.
+                  </p>
+                </div>
+                <Switch
+                  id="bs-auto-publish"
+                  aria-describedby="bs-auto-publish-hint"
+                  checked={value.autoPublishStatusUpdates ?? false}
+                  onCheckedChange={next => set('autoPublishStatusUpdates', next)}
+                />
+              </div>
+
+              <details
+                open={advancedOpen}
+                onToggle={event => setAdvancedOpen(event.currentTarget.open)}
+                className="rounded-lg border border-border bg-muted/20 px-4 py-3"
+              >
+                <summary className="cursor-pointer select-none text-sm font-semibold text-foreground">
+                  Advanced: quorum and dependency depth
+                </summary>
+                <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <TextField
+                      id="bs-quorum-partial"
+                      label="Partial at (% down)"
+                      value={value.quorumPartialPct}
+                      placeholder="50"
+                      inputMode="numeric"
+                      onChange={next => set('quorumPartialPct', next)}
+                    />
+                    <TextField
+                      id="bs-quorum-major"
+                      label="Major at (% down)"
+                      value={value.quorumMajorPct}
+                      placeholder="100"
+                      inputMode="numeric"
+                      onChange={next => set('quorumMajorPct', next)}
+                    />
+                    <TextField
+                      id="bs-hops"
+                      label="Dependency hops (1-5)"
+                      value={value.dependencyHopDepth}
+                      inputMode="numeric"
+                      onChange={next => set('dependencyHopDepth', next)}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Quorum shifts outage triggers to the percentage of critical members affected.
+                    Hops limit upstream trace depth.
+                  </p>
+                </div>
+              </details>
+
+              <ImpactPreviewNote
+                draft={{
+                  criticality: value.criticality || null,
+                  impactMinUrgency: value.impactMinUrgency || null,
+                  impactMaxPriority: value.impactMaxPriority || null,
+                  memberServiceIds: value.memberServiceIds,
+                }}
+              />
+            </section>
+
+            {/* 6. Followers & Subscribers */}
+            <section
+              id="bs-sec-people"
+              aria-label="Followers and subscribers"
+              className="scroll-mt-6 space-y-5 p-5 sm:p-6"
+            >
+              <div>
+                <h2 className="text-base font-semibold text-foreground">
+                  Followers &amp; Subscribers
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  People and teams notified in plain language during status changes (never paged).
+                </p>
+              </div>
+              <MultiPicker
+                label="Followers"
+                description="Individual stakeholders subscribed to status updates."
+                options={users}
+                kind="users"
+                value={value.followerUserIds}
+                onChange={next => set('followerUserIds', next)}
+                emptyText="No people match."
+              />
+              <MultiPicker
+                label="Subscriber teams"
+                description="Every active member of these teams receives updates."
+                options={teams}
+                value={value.teamSubscriberIds}
+                onChange={next => set('teamSubscriberIds', next)}
+                emptyText="No teams."
+              />
+            </section>
+
+            {/* Optional Danger Zone */}
+            {canDelete && value.id && (
+              <section
+                aria-labelledby="bs-danger-heading"
+                className={cn('p-5 sm:p-6', toneClasses('critical').soft)}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 id="bs-danger-heading" className="text-sm font-semibold">
+                      Danger zone
+                    </h2>
+                    <p className="text-xs opacity-90">
+                      Removes this capability from status pages. Underlying technical services
+                      remain untouched.
+                    </p>
+                  </div>
+                  <DeleteConfirmDialog
+                    title={`Delete ${value.name}?`}
+                    description="Status pages stop showing it and its followers stop getting updates. Its technical services are not changed."
+                    requireMatchText={value.name}
+                    confirmText="Delete business service"
+                    onConfirm={remove}
+                    disabled={isPending}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={isPending}
+                        className="gap-1.5"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                        Delete business service
+                      </Button>
+                    }
+                  />
+                </div>
+              </section>
+            )}
+
+            {/* Clean Docked Action Footer (never collides with Ask Squire) */}
+            <div
+              id="bs-actions"
+              tabIndex={-1}
+              className="flex flex-wrap items-center justify-between gap-3 bg-muted/20 px-5 py-4 focus:outline-hidden sm:px-6"
+            >
+              <div className="text-xs text-muted-foreground">
+                {dirty ? (
+                  <span role="status" className="font-medium text-foreground">
+                    Unsaved changes
+                  </span>
+                ) : (
+                  <span>
+                    Catalog completeness{' '}
+                    <strong className="text-foreground tabular-nums">{completenessPct}%</strong>
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Button asChild variant="outline" disabled={isPending}>
+                  <Link href={value.id ? `/services/business/${value.id}` : '/services/business'}>
+                    Cancel
+                  </Link>
+                </Button>
+                <Button type="submit" disabled={isPending} className="gap-1.5">
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                  {value.id ? 'Save changes' : 'Create business service'}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Sticky Preview & Configuration Rail */}
+          <aside className="rounded-xl border border-border bg-card text-card-foreground shadow-xs divide-y divide-border lg:col-span-4 lg:sticky lg:top-6">
+            <div className="space-y-3 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  Live Catalog Preview
+                </span>
+                <span className="text-xs font-semibold tabular-nums text-foreground">
+                  {completenessPct}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    'h-full transition-all duration-300',
+                    completenessPct >= 80 ? 'bg-emerald-500' : 'bg-primary'
+                  )}
+                  style={{ width: `${completenessPct}%` }}
+                />
+              </div>
+
+              {/* Compact Catalog Card Preview */}
+              <div className="rounded-lg border border-border bg-muted/20 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground truncate">
+                    {value.name.trim() || 'Untitled Business Service'}
+                  </p>
+                  {value.criticality && (
+                    <span
+                      className="rounded-md border border-border bg-card px-1.5 py-0.5 text-2xs font-semibold text-foreground"
+                      title={CRITICALITY_HINT[value.criticality]}
+                    >
+                      {CRITICALITY_LABEL[value.criticality]}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground line-clamp-2">
+                  {value.description.trim() ||
+                    value.statusPageSummary.trim() ||
+                    'Customer-facing capability rolled up from technical services.'}
+                </p>
+                <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-2 text-2xs">
+                  <div>
+                    <span className="block text-muted-foreground">Members</span>
+                    <span className="font-semibold text-foreground tabular-nums">
+                      {value.memberServiceIds.length}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-muted-foreground">SLO</span>
+                    <span className="font-semibold text-foreground tabular-nums">
+                      {value.sloTarget.trim() ? `${value.sloTarget.trim()}%` : 'None'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-muted-foreground">Owner</span>
+                    <span className="font-semibold text-foreground truncate block">
+                      {selectedTeamName || 'Unassigned'}
+                    </span>
+                  </div>
+                </div>
+                {parsedTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {parsedTags.slice(0, 4).map(tag => (
+                      <span
+                        key={tag}
+                        className="rounded-full border border-border bg-background px-2 py-0.5 text-2xs text-muted-foreground"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Readiness
+              </p>
+              <ul className="space-y-1.5">
+                {setupChecks.map(item => (
+                  <li key={item.label} className="flex items-center gap-2 text-xs">
+                    {item.done ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden />
+                    ) : (
+                      <Circle
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50"
+                        aria-hidden
+                      />
+                    )}
+                    <a
+                      href={item.href}
+                      className={cn(
+                        'hover:underline',
+                        item.done ? 'font-medium text-foreground' : 'text-muted-foreground'
+                      )}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <nav aria-label="Form sections" className="hidden lg:block p-4 sm:p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground pb-1">
+                Sections
+              </p>
+              {SECTIONS.map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  className="block rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+          </aside>
         </div>
       </form>
     </FormErrorsContext.Provider>

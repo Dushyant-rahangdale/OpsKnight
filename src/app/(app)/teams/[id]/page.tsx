@@ -1,11 +1,22 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { isAppError } from '@/lib/errors';
 import { runSerializableTransaction } from '@/lib/db-utils';
 import UserAvatar from '@/components/UserAvatar';
 import { listTeamActivity } from '@/lib/teams/activity';
-import { assertCanViewTeam, getUserPermissions } from '@/lib/rbac';
+import { incidentReadWhere } from '@/lib/authorization-filters';
+import {
+  assertCanViewTeam,
+  getCurrentAuthorizationActor,
+  getCurrentUser,
+  getUserPermissions,
+} from '@/lib/rbac';
+import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
+import StatusBadge from '@/components/incident/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/shadcn/button';
 import {
   addTeamMember,
   assignServicesToTeam,
@@ -43,6 +54,8 @@ import {
   Crown,
   Activity,
   AlertTriangle,
+  ArrowUpRight,
+  Clock,
   Network,
   Settings2,
 } from 'lucide-react';
@@ -159,7 +172,11 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const canManageNotifications = permissions.isAdmin || isTeamManager;
   const canAssignOwnerAdmin = permissions.isAdmin || isTeamOwner;
 
-  const [users, allServices, auditLogs] = await Promise.all([
+  const activeTab = query?.tab || 'overview';
+  const [actor, viewer] = await Promise.all([getCurrentAuthorizationActor(), getCurrentUser()]);
+  const userTimeZone = getUserTimeZone(viewer);
+
+  const [users, allServices, auditLogs, teamIncidents] = await Promise.all([
     canManageMembers
       ? prisma.user.findMany({
           // Exclude members in the query, so the first page is never all current members.
@@ -195,6 +212,22 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
             (await listTeamActivity(tx, id, { id: permissions.id }, { limit: 25, cursor: null }))
               .data
         )
+      : Promise.resolve([]),
+    activeTab === 'incidents'
+      ? prisma.incident.findMany({
+          where: { AND: [incidentReadWhere(actor), { service: { teamId: id } }] },
+          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+          take: 25,
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            urgency: true,
+            createdAt: true,
+            service: { select: { id: true, name: true } },
+            assignee: { select: { id: true, name: true, avatarUrl: true, gender: true } },
+          },
+        })
       : Promise.resolve([]),
   ]);
 
@@ -432,7 +465,70 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
     </Card>
   );
 
-  // --- TAB 4: ACTIVITY ---
+  // --- TAB 4: INCIDENTS ---
+  const incidentsTab = (
+    <Card className="overflow-hidden border-border/70 shadow-2xs">
+      <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-sm font-semibold">Team Incidents</CardTitle>
+            <CardDescription className="text-xs">
+              Active and recent incidents across services owned by {team.name}
+            </CardDescription>
+          </div>
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link href={`/incidents?teamId=${team.id}`}>
+              Open in Incidents
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        {teamIncidents.length > 0 ? (
+          <ul className="divide-y divide-border">
+            {teamIncidents.map(incident => (
+              <li key={incident.id}>
+                <Link
+                  href={`/incidents/${incident.id}`}
+                  className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden sm:px-5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">{incident.title}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>{incident.service.name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        {formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' })}
+                      </span>
+                      {incident.assignee && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{incident.assignee.name}</span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <StatusBadge status={incident.status} size="xs" showDot />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="p-6">
+            <EmptyState
+              icon={<CheckCircle2 className="h-8 w-8 text-status-ok" />}
+              title="No active or recent team incidents"
+              description="Incidents triggered on this team's owned services will appear here."
+            />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  // --- TAB 5: ACTIVITY ---
   const activityTab = (
     <Card className="overflow-hidden border-border/70 shadow-2xs">
       <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
@@ -538,6 +634,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
           {
             label: 'Incidents',
             value: `${activeIncidentsCount} Active`,
+            href: `/incidents?teamId=${team.id}`,
             icon:
               activeIncidentsCount > 0 ? (
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-200" />
@@ -555,10 +652,12 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
         overview={overview}
         members={membersTab}
         services={servicesTab}
+        incidents={incidentsTab}
         activity={activityTab}
         settings={settingsTab}
         memberCount={team._count.members}
         serviceCount={team._count.services}
+        activeIncidentCount={activeIncidentsCount}
       />
     </div>
   );

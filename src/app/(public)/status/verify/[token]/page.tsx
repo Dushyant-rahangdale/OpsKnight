@@ -1,3 +1,6 @@
+import { AlertTriangle, CheckCircle2, MailCheck } from 'lucide-react';
+import { StatusNoticeShell } from '@/components/status-pages/StatusNoticeShell';
+import { Button } from '@/components/ui/shadcn/button';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { getStatusPagePublicUrl } from '@/lib/status-page-url';
@@ -66,140 +69,55 @@ export async function renderVerifySubscriptionPage(token: string, expectedSlug?:
 
   if (status === 'invalid') {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-        }}
-      >
-        <div style={{ textAlign: 'center', maxWidth: '600px' }}>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Invalid Verification Link
-          </h1>
-          <p style={{ color: '#6b7280' }}>This verification link is invalid or has expired.</p>
-        </div>
-      </div>
+      <StatusNoticeShell
+        icon={<AlertTriangle className="h-6 w-6 text-amber-500" aria-hidden="true" />}
+        title="Invalid Verification Link"
+        description="This verification link is invalid or has expired."
+      />
     );
   }
 
   if (status === 'already_verified' && subscription) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-        }}
+      <StatusNoticeShell
+        icon={<CheckCircle2 className="h-6 w-6 text-status-ok" aria-hidden="true" />}
+        title="Already Verified"
+        description={`Your email address has already been verified for ${subscription.statusPage.name} status updates.`}
       >
-        <div style={{ textAlign: 'center', maxWidth: '600px' }}>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Already Verified
-          </h1>
-          <p style={{ color: '#6b7280' }}>
-            Your email address has already been verified for {subscription.statusPage.name} status
-            updates.
-          </p>
-          <a
-            href={getStatusPagePublicUrl(subscription.statusPage)}
-            style={{
-              display: 'inline-block',
-              marginTop: '1.5rem',
-              padding: '0.75rem 1.5rem',
-              background: '#667eea',
-              color: 'white',
-              textDecoration: 'none',
-              borderRadius: '0.5rem',
-              fontWeight: '600',
-            }}
-          >
-            View Status Page
-          </a>
-        </div>
-      </div>
+        <Button asChild className="w-full">
+          <a href={getStatusPagePublicUrl(subscription.statusPage)}>View Status Page</a>
+        </Button>
+      </StatusNoticeShell>
     );
   }
 
   if (status === 'success' && subscription) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-          background: '#f9fafb',
-        }}
+      <StatusNoticeShell
+        icon={<MailCheck className="h-6 w-6 text-primary" aria-hidden="true" />}
+        title="Confirm Email Subscription"
+        description={`Confirm that you want to receive email notifications about incidents and status changes for ${subscription.statusPage.name}.`}
       >
-        <div
-          style={{
-            textAlign: 'center',
-            maxWidth: '600px',
-            background: 'white',
-            padding: '3rem',
-            borderRadius: '0.5rem',
-            boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-          }}
-        >
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>✓</div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Confirm Email Subscription
-          </h1>
-          <p style={{ color: '#6b7280', marginBottom: '2rem' }}>
-            Confirm that you want to receive email notifications about incidents and status changes
-            for {subscription.statusPage.name}.
-          </p>
-          <form method="POST" action="/api/status/subscriptions/verify">
-            <input type="hidden" name="token" value={token} />
-            <input type="hidden" name="slug" value={expectedSlug || ''} />
-            <button
-              type="submit"
-              className="rounded bg-blue-600 px-4 py-2 font-semibold text-white"
-            >
-              Confirm subscription
-            </button>
-          </form>
-          <a
-            href={getStatusPagePublicUrl(subscription.statusPage)}
-            style={{
-              display: 'inline-block',
-              padding: '0.75rem 1.5rem',
-              background: '#667eea',
-              color: 'white',
-              textDecoration: 'none',
-              borderRadius: '0.5rem',
-              fontWeight: '600',
-            }}
-          >
-            View Status Page
-          </a>
-        </div>
-      </div>
+        <form method="POST" action="/api/status/subscriptions/verify">
+          <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="slug" value={expectedSlug || ''} />
+          <Button type="submit" className="w-full">
+            Confirm subscription
+          </Button>
+        </form>
+        <Button asChild variant="outline" className="w-full">
+          <a href={getStatusPagePublicUrl(subscription.statusPage)}>View Status Page</a>
+        </Button>
+      </StatusNoticeShell>
     );
   }
 
   // Error case
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '2rem',
-      }}
-    >
-      <div style={{ textAlign: 'center', maxWidth: '600px' }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>Error</h1>
-        <p style={{ color: '#6b7280' }}>
-          An error occurred while processing your verification request.
-        </p>
-      </div>
-    </div>
+    <StatusNoticeShell
+      icon={<AlertTriangle className="h-6 w-6 text-destructive" aria-hidden="true" />}
+      title="Error"
+      description="An error occurred while processing your verification request."
+    />
   );
 }

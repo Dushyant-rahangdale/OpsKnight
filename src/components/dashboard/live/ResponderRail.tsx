@@ -428,11 +428,18 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                     >
                       {item.label}
                     </span>
-                    <TruncatedText
-                      text={item.incident.title}
-                      side="left"
-                      className="flex-1 text-xs font-medium text-foreground"
-                    />
+                    <span className="min-w-0 flex-1">
+                      <TruncatedText
+                        text={item.incident.title}
+                        side="left"
+                        className="text-xs font-medium text-foreground"
+                      />
+                      <TruncatedText
+                        text={`${item.incident.service.name} · ${formatIncidentAge(item.incident.createdAt, now)}`}
+                        side="left"
+                        className="text-2xs tabular-nums text-muted-foreground"
+                      />
+                    </span>
                     <ArrowUpRight
                       className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                       aria-hidden

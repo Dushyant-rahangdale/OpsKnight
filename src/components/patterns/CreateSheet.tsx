@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/shadcn/sheet';
 import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { heroPrimaryActionClass } from '@/components/patterns/PageHeader';
 
-export const heroPrimaryActionClass =
-  'h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 shrink-0 select-none cursor-pointer';
+export { heroPrimaryActionClass };
 
 /** Sync creation drawer visibility with both SSR `defaultOpen` and reactive `?create=1` URL state. */
 export function useCreateParamState(defaultOpen = false): [boolean, (open: boolean) => void] {

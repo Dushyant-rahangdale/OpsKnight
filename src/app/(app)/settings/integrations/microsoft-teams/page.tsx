@@ -1,5 +1,5 @@
 import { getUserPermissions } from '@/lib/rbac';
-import { redirect } from 'next/navigation';
+import { forbidden, redirect } from 'next/navigation';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { ServiceIntegrationsLink } from '@/components/settings/integrations/ServiceIntegrationsLink';
 import { IntegrationStatusBadge } from '@/components/settings/integrations/IntegrationStatus';
@@ -24,7 +24,7 @@ export default async function MicrosoftTeamsIntegrationRoute() {
   await requirePageAccess('/settings/integrations/microsoft-teams');
   const permissions = await getUserPermissions();
   if (!permissions) redirect('/login');
-  if (!permissions.isAdmin) redirect('/settings');
+  if (!permissions.isAdmin) forbidden();
 
   const prismaAny = prisma as unknown as {
     microsoftTeamsConfig: {

@@ -33,9 +33,12 @@ export function MissingRunbookList({
 }) {
   if (suggestions.length === 0) return null;
   return (
-    <section id="missing-runbooks" aria-label="Suggested runbooks" className="mb-6 space-y-3">
+    <section id="missing-runbooks" aria-label="Suggested runbooks" className="space-y-3">
       {suggestions.slice(0, MAX_SHOWN).map(suggestion => (
-        <div key={suggestion.insight.id} className="space-y-2">
+        <div
+          key={suggestion.insight.id}
+          className="space-y-2 rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs"
+        >
           {/* The draft button is right here, so the insight does not link back to this page. */}
           <InsightsPanel
             insights={[{ ...suggestion.insight, draftHref: null }]}

@@ -77,6 +77,7 @@ export type ServiceListItem = {
 type ServicesListTableProps = {
   services: ServiceListItem[];
   canManageServices: boolean;
+  showNoiseControls?: boolean;
   currentSort?: string;
   emptyState?: { title: string; description: string };
   pagination?: {
@@ -158,19 +159,24 @@ function ServiceStatusBadge({ status }: { status: string }) {
   );
 }
 
+function ServiceBadgesCell({ service }: { service: ServiceListItem }) {
+  const effectiveBadges =
+    service.maintenanceTitle && service.intelligenceBadges
+      ? { ...service.intelligenceBadges, maintenance: undefined }
+      : service.intelligenceBadges;
+  const hasVisibleBadge =
+    effectiveBadges &&
+    (effectiveBadges.maintenance || effectiveBadges.sloBurning || effectiveBadges.noiseMode);
+  if (!hasVisibleBadge) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return <ServiceIntelligenceBadges serviceId={service.id} badges={effectiveBadges} />;
+}
+
 function StatusCell({ service }: { service: ServiceListItem }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <ServiceStatusBadge status={service.dynamicStatus} />
-      <ServiceIntelligenceBadges
-        serviceId={service.id}
-        // One "In maintenance" chip per row: the service's own window wins over a noise-control window.
-        badges={
-          service.maintenanceTitle && service.intelligenceBadges
-            ? { ...service.intelligenceBadges, maintenance: undefined }
-            : service.intelligenceBadges
-        }
-      />
       {service.maintenanceTitle ? (
         <Badge variant="info" size="xs" title={service.maintenanceTitle}>
           In maintenance
@@ -291,61 +297,81 @@ const muted = (value: string | null | undefined) =>
     <span className="text-muted-foreground">—</span>
   );
 
-const columns: DirectoryColumn<ServiceListItem>[] = [
-  {
-    id: 'service',
-    header: 'Service',
-    sortKey: 'name',
-    className: 'max-w-0 w-[30%]',
-    cell: s => (
-      <DirectoryPrimaryCell
-        href={`/services/${s.id}`}
-        title={s.name}
-        subtitle={s.description ?? undefined}
-        leading={<ServiceMonogram name={s.name} status={s.dynamicStatus} />}
-      />
-    ),
-  },
-  { id: 'status', header: 'Status', hideable: true, cell: s => <StatusCell service={s} /> },
-  {
-    id: 'team',
-    header: 'Team',
-    hideable: true,
-    className: 'hidden md:table-cell',
-    cell: s => muted(s.team?.name),
-  },
-  {
-    id: 'incidents',
-    header: 'Open incidents',
-    sortKey: 'incidents',
-    hideable: true,
-    className: 'whitespace-nowrap text-right',
-    cell: s => <OpenIncidents service={s} />,
-  },
-  {
-    id: 'policy',
-    header: 'Escalation policy',
-    hideable: true,
-    className: 'hidden lg:table-cell',
-    cell: s => <PolicyLink policy={s.policy} />,
-  },
-  {
-    id: 'sla',
-    header: 'SLA tier',
-    hideable: true,
-    className: 'hidden whitespace-nowrap xl:table-cell',
-    cell: s => muted(s.slaTier),
-  },
-  {
-    id: 'region',
-    header: 'Region',
-    hideable: true,
-    className: 'hidden xl:table-cell',
-    cell: s => muted(s.region),
-  },
-];
+function buildColumns(
+  showSignalColumn: boolean,
+  showNoiseControls: boolean
+): DirectoryColumn<ServiceListItem>[] {
+  return [
+    {
+      id: 'service',
+      header: 'Service',
+      sortKey: 'name',
+      className: 'max-w-0 w-[30%]',
+      cell: s => (
+        <DirectoryPrimaryCell
+          href={`/services/${s.id}`}
+          title={s.name}
+          subtitle={s.description ?? undefined}
+          leading={<ServiceMonogram name={s.name} status={s.dynamicStatus} />}
+        />
+      ),
+    },
+    { id: 'status', header: 'Status', hideable: true, cell: s => <StatusCell service={s} /> },
+    ...(showSignalColumn
+      ? [
+          {
+            id: 'signals',
+            header: showNoiseControls ? 'Noise & signals' : 'Signals',
+            hideable: true,
+            className: 'hidden sm:table-cell',
+            cell: (s: ServiceListItem) => <ServiceBadgesCell service={s} />,
+          },
+        ]
+      : []),
+    {
+      id: 'team',
+      header: 'Team',
+      hideable: true,
+      className: 'hidden md:table-cell',
+      cell: s => muted(s.team?.name),
+    },
+    {
+      id: 'incidents',
+      header: 'Open incidents',
+      sortKey: 'incidents',
+      hideable: true,
+      className: 'whitespace-nowrap text-right',
+      cell: s => <OpenIncidents service={s} />,
+    },
+    {
+      id: 'policy',
+      header: 'Escalation policy',
+      hideable: true,
+      className: 'hidden lg:table-cell',
+      cell: s => <PolicyLink policy={s.policy} />,
+    },
+    {
+      id: 'sla',
+      header: 'SLA tier',
+      hideable: true,
+      className: 'hidden whitespace-nowrap xl:table-cell',
+      cell: s => muted(s.slaTier),
+    },
+    {
+      id: 'region',
+      header: 'Region',
+      hideable: true,
+      className: 'hidden xl:table-cell',
+      cell: s => muted(s.region),
+    },
+  ];
+}
 
 function mobileRow(s: ServiceListItem) {
+  const effectiveBadges =
+    s.maintenanceTitle && s.intelligenceBadges
+      ? { ...s.intelligenceBadges, maintenance: undefined }
+      : s.intelligenceBadges;
   return (
     <div className="min-w-0 space-y-1.5">
       <div className="flex min-w-0 items-center justify-between gap-2">
@@ -360,6 +386,11 @@ function mobileRow(s: ServiceListItem) {
         </div>
         <ServiceStatusBadge status={s.dynamicStatus} />
       </div>
+      {effectiveBadges && (
+        <div className="pl-10">
+          <ServiceIntelligenceBadges serviceId={s.id} badges={effectiveBadges} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-10 text-xs text-muted-foreground">
         {s.team && (
           <TruncatedText
@@ -635,12 +666,15 @@ const GUIDE_LINKS = [
 export default function ServicesListTable({
   services,
   canManageServices,
+  showNoiseControls = false,
   currentSort,
   pagination,
   emptyState,
 }: ServicesListTableProps) {
+  const showSignalColumn = showNoiseControls || services.some(s => Boolean(s.intelligenceBadges));
+  const tableColumns = buildColumns(showSignalColumn, showNoiseControls);
   const [view, setView] = useDirectoryView('services');
-  const columnVisibility = useDirectoryColumns('services', columns);
+  const columnVisibility = useDirectoryColumns('services', tableColumns);
   const { updateParams } = useServicesParams();
   const [inspectedService, setInspectedService] = useState<ServiceListItem | null>(null);
   // The URL sort is `<key>_<direction>` (e.g. incidents_desc); "status" has no column.
@@ -697,7 +731,7 @@ export default function ServicesListTable({
         <DirectoryTable
           rows={services}
           getRowId={s => s.id}
-          columns={columns}
+          columns={tableColumns}
           label="Services"
           hiddenColumns={columnVisibility.hidden}
           sort={sort}

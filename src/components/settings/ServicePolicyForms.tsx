@@ -10,6 +10,7 @@ import ChoiceCards, { type Choice } from '@/components/ui/ChoiceCards';
 import { policySourceWord } from '@/lib/intelligence/copy';
 import ConfirmButton from '@/components/ui/ConfirmButton';
 import { Button } from '@/components/ui/shadcn/button';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import type { IntelligenceModeValue } from '@/lib/intelligence/contract';
 import Link from 'next/link';
 import { ActionMessage as Status, fieldClass, UnsavedNotice } from '@/components/settings/form-kit';
@@ -60,6 +61,10 @@ export function ServicePolicyForm({
 }) {
   const [state, action, pending] = useActionState(saveServiceIntelligenceAction, initial);
   const [noiseMode, setNoiseMode] = useState<NoiseMode>(row.noiseMode);
+  const [similarityEnabled, setSimilarityEnabled] = useState(row.similarityEnabled);
+  const [responseEnabled, setResponseEnabled] = useState(row.responseEnabled);
+  const [triageEnabled, setTriageEnabled] = useState(row.triageEnabled ?? false);
+  const [acknowledgeReadiness, setAcknowledgeReadiness] = useState(false);
   const id = useId();
   const disabled = !canManage || pending;
   const choices: ReadonlyArray<Choice<IntelligenceModeValue>> =
@@ -98,44 +103,52 @@ export function ServicePolicyForm({
           Review grouping quality
         </Link>
       </p>
-      <div className="flex items-start gap-3">
-        <input
-          id={`${id}-sim`}
-          name="similarityEnabled"
-          type="checkbox"
-          defaultChecked={row.similarityEnabled}
-          disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-        />
-        <label htmlFor={`${id}-sim`} className="text-sm font-medium">
-          Find similar past incidents
-        </label>
-      </div>
-      <div className="flex items-start gap-3">
-        <input
-          id={`${id}-resp`}
-          name="responseEnabled"
-          type="checkbox"
-          defaultChecked={row.responseEnabled}
-          disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-        />
-        <label htmlFor={`${id}-resp`} className="text-sm font-medium">
-          Suggest probable causes and runbooks
-        </label>
-      </div>
-      <div className="flex items-start gap-3">
-        <input
-          id={`${id}-triage`}
-          name="triageEnabled"
-          type="checkbox"
-          defaultChecked={row.triageEnabled ?? false}
-          disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-        />
-        <label htmlFor={`${id}-triage`} className="text-sm font-medium">
-          Suggest triage (urgency, owner, duplicates, expected time to resolve)
-        </label>
+      <div className="space-y-2">
+        <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 px-3 py-2.5">
+          <Checkbox
+            id={`${id}-sim`}
+            form="__detached__"
+            checked={similarityEnabled}
+            onCheckedChange={checked => setSimilarityEnabled(checked === true)}
+            disabled={disabled}
+            className="mt-0.5 shrink-0"
+          />
+          {similarityEnabled && <input type="hidden" name="similarityEnabled" value="on" />}
+          <label htmlFor={`${id}-sim`} className="cursor-pointer text-sm font-medium leading-snug">
+            Find similar past incidents
+          </label>
+        </div>
+        <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 px-3 py-2.5">
+          <Checkbox
+            id={`${id}-resp`}
+            form="__detached__"
+            checked={responseEnabled}
+            onCheckedChange={checked => setResponseEnabled(checked === true)}
+            disabled={disabled}
+            className="mt-0.5 shrink-0"
+          />
+          {responseEnabled && <input type="hidden" name="responseEnabled" value="on" />}
+          <label htmlFor={`${id}-resp`} className="cursor-pointer text-sm font-medium leading-snug">
+            Suggest probable causes and runbooks
+          </label>
+        </div>
+        <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 px-3 py-2.5">
+          <Checkbox
+            id={`${id}-triage`}
+            form="__detached__"
+            checked={triageEnabled}
+            onCheckedChange={checked => setTriageEnabled(checked === true)}
+            disabled={disabled}
+            className="mt-0.5 shrink-0"
+          />
+          {triageEnabled && <input type="hidden" name="triageEnabled" value="on" />}
+          <label
+            htmlFor={`${id}-triage`}
+            className="cursor-pointer text-sm font-medium leading-snug"
+          >
+            Suggest triage (urgency, owner, duplicates, expected time to resolve)
+          </label>
+        </div>
       </div>
       <ChoiceCards
         name="noiseMode"
@@ -146,15 +159,17 @@ export function ServicePolicyForm({
         disabled={disabled}
       />
       {noiseMode === 'ON' && row.noiseMode !== 'ON' && (
-        <div className="flex items-start gap-3">
-          <input
+        <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5">
+          <Checkbox
             id={`${id}-ack`}
-            name="acknowledgeReadiness"
-            type="checkbox"
+            form="__detached__"
+            checked={acknowledgeReadiness}
+            onCheckedChange={checked => setAcknowledgeReadiness(checked === true)}
             disabled={disabled}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            className="mt-0.5 shrink-0"
           />
-          <label htmlFor={`${id}-ack`} className="text-sm">
+          {acknowledgeReadiness && <input type="hidden" name="acknowledgeReadiness" value="on" />}
+          <label htmlFor={`${id}-ack`} className="cursor-pointer text-sm leading-snug">
             I understand: turn it on even without enough watch-only evidence for this service.
           </label>
         </div>

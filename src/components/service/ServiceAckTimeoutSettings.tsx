@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition, type ReactNode } from 'react';
+import { TimerReset } from 'lucide-react';
 import { SettingsRow, settingsRowDescribedBy } from '@/components/settings/layout/SettingsRow';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -64,15 +65,19 @@ export default function ServiceAckTimeoutSettings({
   return (
     <SettingsSection
       title="Acknowledgement timeout"
+      icon={<TimerReset className="h-4 w-4" />}
       description="Reopen an acknowledged incident and resume escalation when nobody adds a note in time."
       action={
-        <Badge variant="secondary" size="sm">
+        <Badge variant={saved === null ? 'secondary' : 'info'} size="sm">
           {saved === null ? 'Off' : `On · ${saved} min`}
         </Badge>
       }
       footer={
-        canManage && isDirty ? (
-          <div className="flex justify-end">
+        canManage ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status" className="text-xs text-muted-foreground">
+              {isDirty ? 'You have unsaved changes.' : 'Applies to acknowledged incidents.'}
+            </p>
             <Button
               size="sm"
               onClick={handleSave}

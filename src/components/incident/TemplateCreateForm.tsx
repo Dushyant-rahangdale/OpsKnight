@@ -432,8 +432,8 @@ export default function TemplateCreateForm({
                 />
               </div>
 
-              {/* Urgency & Priority */}
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {/* Urgency & Priority (stacked full width inside studio so chips never truncate) */}
+              <div className="grid grid-cols-1 gap-4">
                 <FormField
                   control={form.control}
                   name="defaultUrgency"
@@ -498,7 +498,7 @@ export default function TemplateCreateForm({
                         <div
                           role="group"
                           aria-label="Default priority"
-                          className="grid grid-cols-5 gap-1 rounded-lg border border-border bg-muted/40 p-1"
+                          className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/40 p-1 sm:grid-cols-5"
                         >
                           {PRIORITY_OPTIONS.map(opt => {
                             const isSelected = field.value === opt.value;

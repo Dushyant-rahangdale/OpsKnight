@@ -30,6 +30,7 @@ import { serviceAttention } from '@/lib/services/attention';
 import { resolveAccessContext } from '@/lib/access-context';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
 import { getServiceListBadges } from '@/lib/intelligence/surfaces/service-list-badges';
+import { getAiSettings } from '@/lib/intelligence/ai/settings';
 import { requirePageAccess, redirectWithoutIncidentRead } from '@/lib/access/server';
 import { seedShadowServicePolicy } from '@/lib/intelligence/settings/service-defaults';
 
@@ -422,10 +423,15 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   }
 
   // Optional intelligence badges for this page's rows: a fixed number of queries, fail-soft.
-  const intelligenceBadgesPromise = getServiceListBadges(
-    services.map(s => s.id),
-    actor
-  ).catch(() => ({}) as Awaited<ReturnType<typeof getServiceListBadges>>);
+  const [intelligenceBadges, aiEnabled] = await Promise.all([
+    getServiceListBadges(
+      services.map(s => s.id),
+      actor
+    ).catch(() => ({}) as Awaited<ReturnType<typeof getServiceListBadges>>),
+    getAiSettings()
+      .then(settings => settings.enabled)
+      .catch(() => false),
+  ]);
 
   const { calculateActorSLAMetrics } = await import('@/lib/actor-metrics');
   const slaWindowDays = 30;
@@ -441,7 +447,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   const slaServiceMap = new Map((slaMetrics?.serviceMetrics || []).map(s => [s.id, s]));
   const metricDataState = slaMetrics ? ('available' as const) : ('unavailable' as const);
 
-  const intelligenceBadges = await intelligenceBadgesPromise;
   const inMaintenance = await findServicesInMaintenance(services.map(s => s.id));
   const paginatedServices = services.map(service => {
     const slaData = slaServiceMap.get(service.id);
@@ -457,6 +462,18 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     const openIncidentCount = slaData?.activeCount ?? 0;
     const hasCritical = (slaData?.criticalCount ?? 0) > 0;
     const incidentCount = slaData?.count ?? 0;
+    const rawBadges = intelligenceBadges[service.id];
+    const filteredBadges = rawBadges
+      ? {
+          ...rawBadges,
+          noiseMode: aiEnabled ? rawBadges.noiseMode : undefined,
+        }
+      : undefined;
+    const normalizedBadges =
+      filteredBadges &&
+      (filteredBadges.maintenance || filteredBadges.sloBurning || filteredBadges.noiseMode)
+        ? filteredBadges
+        : undefined;
 
     return {
       ...service,
@@ -465,7 +482,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
       hasCritical,
       incidentCount,
       metricDataState,
-      intelligenceBadges: intelligenceBadges[service.id],
+      intelligenceBadges: normalizedBadges,
       maintenanceTitle: inMaintenance.get(service.id)?.title ?? null,
       attentionReasons: attentionReasons.get(service.id),
     };
@@ -601,6 +618,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
         <ServicesListTable
           services={paginatedServices}
           canManageServices={canCreateService}
+          showNoiseControls={aiEnabled}
           currentSort={sortBy}
           emptyState={
             accessContext.mode === 'NONE'

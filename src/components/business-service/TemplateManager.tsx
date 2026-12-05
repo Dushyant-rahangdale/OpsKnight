@@ -293,7 +293,7 @@ export default function TemplateManager({
             onChange={event => set('description', event.target.value)}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="tpl-tier" className="text-xs font-semibold">
               Criticality
@@ -343,7 +343,7 @@ export default function TemplateManager({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="tpl-env" className="text-xs font-semibold">
               Environment

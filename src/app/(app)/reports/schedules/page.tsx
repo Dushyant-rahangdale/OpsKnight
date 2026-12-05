@@ -5,8 +5,10 @@ import { PageHeader } from '@/components/patterns';
 import ReportsNav from '@/components/reports/ReportsNav';
 import SchedulesList from '@/components/reports/SchedulesList';
 import { requirePageAccess } from '@/lib/access/server';
+import { dashboardReadWhere } from '@/lib/api-v2/dashboards';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
+import { dashboardUserReadWhere } from '@/lib/authorization-filters';
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { cadenceLabel, listSchedules } from '@/lib/reports/schedules';
@@ -18,7 +20,8 @@ export const metadata: Metadata = { title: 'Scheduled reports | OpsKnight' };
 export default async function SchedulesPage() {
   await requirePageAccess('/reports/schedules');
   const actor = await getCurrentAuthorizationActor();
-  const [schedules, views, linksEnabled] = await Promise.all([
+  const canSchedule = actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE);
+  const [schedules, views, linksEnabled, dashboards, people] = await Promise.all([
     listSchedules(actor),
     prisma.analyticsView.findMany({
       where: { userId: actor.id, emailWeekly: true },
@@ -26,6 +29,22 @@ export default async function SchedulesPage() {
       orderBy: { name: 'asc' },
     }),
     isShareLinksEnabled(),
+    canSchedule
+      ? prisma.dashboard.findMany({
+          where: { AND: [{ isTemplate: false }, dashboardReadWhere(actor)] },
+          select: { id: true, name: true },
+          orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
+          take: 50,
+        })
+      : Promise.resolve([]),
+    canSchedule
+      ? prisma.user.findMany({
+          where: { AND: [{ status: 'ACTIVE' }, dashboardUserReadWhere(actor)] },
+          select: { id: true, name: true, email: true },
+          orderBy: { name: 'asc' },
+          take: 500,
+        })
+      : Promise.resolve([]),
   ]);
   return (
     <div className="space-y-6">
@@ -46,6 +65,9 @@ export default async function SchedulesPage() {
         views={views}
         isAdmin={actorHasCapability(actor, CAPABILITIES.ADMIN_MANAGE)}
         linksEnabled={linksEnabled}
+        canSchedule={canSchedule}
+        dashboards={dashboards}
+        people={people.map(person => ({ id: person.id, name: person.name || person.email }))}
       />
     </div>
   );

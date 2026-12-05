@@ -10,8 +10,7 @@ export type RuleTriggerView = {
   conditions: Array<{ id: string; field: string; operator: string; value: unknown }>;
 };
 
-const chip =
-  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold shadow-2xs';
+const chip = 'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium';
 
 export function RuleTrigger({ triggers }: { triggers: RuleTriggerView[] }) {
   if (triggers.length === 0)

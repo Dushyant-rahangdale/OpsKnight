@@ -1,5 +1,5 @@
 import { getUserPermissions } from '@/lib/rbac';
-import { redirect } from 'next/navigation';
+import { forbidden, redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { ServiceIntegrationsLink } from '@/components/settings/integrations/ServiceIntegrationsLink';
@@ -32,7 +32,7 @@ export default async function GlobalSlackIntegrationPage(props: {
   }
 
   if (!permissions.isAdmin) {
-    redirect('/settings');
+    forbidden();
   }
 
   // Get global Slack integration (not tied to any service)

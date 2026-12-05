@@ -31,6 +31,7 @@ export type TimelineEvent = {
 interface PostmortemTimelineBuilderProps {
   events: TimelineEvent[];
   onChange: (events: TimelineEvent[]) => void;
+  embedded?: boolean;
 }
 
 const sortEvents = (items: TimelineEvent[]) => {
@@ -44,6 +45,7 @@ const sortEvents = (items: TimelineEvent[]) => {
 export default function PostmortemTimelineBuilder({
   events,
   onChange,
+  embedded = false,
 }: PostmortemTimelineBuilderProps) {
   const { userTimeZone } = useTimezone();
   // Times are entered and shown in the user's preferred zone, not the browser's.
@@ -87,138 +89,166 @@ export default function PostmortemTimelineBuilder({
     onChange(events.filter(e => e.id !== id));
   };
 
+  const composerContent = (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>Event Type</Label>
+          <Select
+            value={newEvent.type || 'DETECTION'}
+            onValueChange={value =>
+              setNewEvent({ ...newEvent, type: value as TimelineEvent['type'] })
+            }
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(TIMELINE_EVENT_TYPE_CONFIG).map(([value, config]) => (
+                <SelectItem key={value} value={value}>
+                  {config.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Timestamp</Label>
+          <Input
+            type="datetime-local"
+            value={newEvent.timestamp || ''}
+            onChange={e => setNewEvent({ ...newEvent, timestamp: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>Title</Label>
+          <Input
+            placeholder="e.g., Incident detected by monitoring system"
+            value={newEvent.title || ''}
+            onChange={e => setNewEvent({ ...newEvent, title: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Actor (Optional)</Label>
+          <Input
+            placeholder="Who or what triggered this event?"
+            value={newEvent.actor || ''}
+            onChange={e => setNewEvent({ ...newEvent, actor: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label>Description</Label>
+        <Textarea
+          rows={2}
+          placeholder="Detailed description of what happened..."
+          value={newEvent.description || ''}
+          onChange={e => setNewEvent({ ...newEvent, description: e.target.value })}
+        />
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={addEvent}
+        disabled={!newEvent.title || !newEvent.timestamp}
+        className="w-fit"
+      >
+        <Plus className="w-4 h-4 mr-2" />
+        Add Event
+      </Button>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       {/* Add New Event Form */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Add Timeline Event</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Event Type</Label>
-              <Select
-                value={newEvent.type || 'DETECTION'}
-                onValueChange={value =>
-                  setNewEvent({ ...newEvent, type: value as TimelineEvent['type'] })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(TIMELINE_EVENT_TYPE_CONFIG).map(([value, config]) => (
-                    <SelectItem key={value} value={value}>
-                      {config.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Timestamp</Label>
-              <Input
-                type="datetime-local"
-                value={newEvent.timestamp || ''}
-                onChange={e => setNewEvent({ ...newEvent, timestamp: e.target.value })}
-              />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Title</Label>
-            <Input
-              placeholder="e.g., Incident detected by monitoring system"
-              value={newEvent.title || ''}
-              onChange={e => setNewEvent({ ...newEvent, title: e.target.value })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Description</Label>
-            <Textarea
-              rows={3}
-              placeholder="Detailed description of what happened..."
-              value={newEvent.description || ''}
-              onChange={e => setNewEvent({ ...newEvent, description: e.target.value })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Actor (Optional)</Label>
-            <Input
-              placeholder="Who or what triggered this event?"
-              value={newEvent.actor || ''}
-              onChange={e => setNewEvent({ ...newEvent, actor: e.target.value })}
-            />
-          </div>
-          <Button
-            onClick={addEvent}
-            disabled={!newEvent.title || !newEvent.timestamp}
-            className="w-fit"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            Add Event
-          </Button>
-        </CardContent>
-      </Card>
+      {embedded ? (
+        <div className="rounded-lg border border-border bg-muted/25 p-4 space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Add Timeline Event
+          </p>
+          {composerContent}
+        </div>
+      ) : (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Add Timeline Event</CardTitle>
+          </CardHeader>
+          <CardContent>{composerContent}</CardContent>
+        </Card>
+      )}
 
       {/* Events List */}
       {events.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-lg font-semibold mb-2">Timeline Events ({events.length})</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-1">
+            Timeline Events ({events.length})
+          </h3>
           {events.map(event => {
             const config =
               TIMELINE_EVENT_TYPE_CONFIG[event.type as keyof typeof TIMELINE_EVENT_TYPE_CONFIG] ||
               TIMELINE_EVENT_TYPE_CONFIG.DETECTION;
             return (
-              <Card key={event.id} className="bg-card border-border">
-                <CardContent className="p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span
-                          className={cn(
-                            'px-2 py-0.5 rounded-md text-xs font-semibold',
-                            config.bg,
-                            config.color
-                          )}
-                        >
-                          {config.label}
-                        </span>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(event.timestamp, userTimeZone, { format: 'datetime' })}
-                        </span>
-                      </div>
-                      <h4 className="text-sm font-semibold mb-1">{event.title}</h4>
-                      {event.description && (
-                        <p className="text-sm text-muted-foreground mb-1">{event.description}</p>
-                      )}
-                      {event.actor && (
-                        <p className="text-xs text-muted-foreground">Actor: {event.actor}</p>
-                      )}
-                    </div>
-                    <div className="flex gap-1.5">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Edit ${event.title}`}
-                        onClick={() => setEditingId(editingId === event.id ? null : event.id)}
+              <div
+                key={event.id}
+                className={cn(
+                  'rounded-lg border border-border bg-card border-l-[3px] p-4 shadow-2xs',
+                  config.borderLeft
+                )}
+              >
+                <div className="flex justify-between items-start gap-2 mb-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-md text-xs font-semibold',
+                          config.bg,
+                          config.color
+                        )}
                       >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Delete ${event.title}`}
-                        onClick={() => deleteEvent(event.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                        {config.label}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(event.timestamp, userTimeZone, { format: 'datetime' })}
+                      </span>
                     </div>
+                    <h4 className="text-sm font-semibold text-foreground mb-1">{event.title}</h4>
+                    {event.description && (
+                      <p className="text-sm text-muted-foreground mb-1">{event.description}</p>
+                    )}
+                    {event.actor && (
+                      <p className="text-xs text-muted-foreground">Actor: {event.actor}</p>
+                    )}
                   </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${event.title}`}
+                      onClick={() => setEditingId(editingId === event.id ? null : event.id)}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Delete ${event.title}`}
+                      onClick={() => deleteEvent(event.id)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
 
-                  {/* Edit Form */}
-                  {editingId === event.id && (
-                    <div className="mt-3 p-3 bg-muted/40 border border-border/60 rounded-lg flex flex-col gap-2">
+                {/* Edit Form */}
+                {editingId === event.id && (
+                  <div className="mt-3 p-3 bg-muted/40 border border-border/60 rounded-lg flex flex-col gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="space-y-1.5">
                         <Label>Type</Label>
                         <Select
@@ -250,32 +280,32 @@ export default function PostmortemTimelineBuilder({
                           }}
                         />
                       </div>
-                      <div className="space-y-1.5">
-                        <Label>Title</Label>
-                        <Input
-                          value={event.title}
-                          onChange={e => updateEvent(event.id, { title: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Description</Label>
-                        <Textarea
-                          rows={2}
-                          value={event.description}
-                          onChange={e => updateEvent(event.id, { description: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Actor</Label>
-                        <Input
-                          value={event.actor || ''}
-                          onChange={e => updateEvent(event.id, { actor: e.target.value })}
-                        />
-                      </div>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+                    <div className="space-y-1.5">
+                      <Label>Title</Label>
+                      <Input
+                        value={event.title}
+                        onChange={e => updateEvent(event.id, { title: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Description</Label>
+                      <Textarea
+                        rows={2}
+                        value={event.description}
+                        onChange={e => updateEvent(event.id, { description: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Actor</Label>
+                      <Input
+                        value={event.actor || ''}
+                        onChange={e => updateEvent(event.id, { actor: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

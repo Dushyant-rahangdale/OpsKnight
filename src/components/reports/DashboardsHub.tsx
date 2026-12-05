@@ -250,7 +250,7 @@ export default function DashboardsHub({
               size="sm"
               onClick={createBlank}
               disabled={creating}
-              className="gap-1.5 bg-white font-semibold text-zinc-950 shadow-2xs hover:bg-zinc-100"
+              className="gap-1.5 bg-zinc-100 font-semibold text-zinc-950 shadow-2xs hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
             >
               {creating ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

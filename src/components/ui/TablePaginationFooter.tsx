@@ -90,18 +90,18 @@ export default function TablePaginationFooter({
             >
               {hasPrev && resolvedPrevHref ? (
                 <Link href={resolvedPrevHref} aria-label="Previous page">
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                   <span>Previous</span>
                 </Link>
               ) : (
-                <span>
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                   <span>Previous</span>
                 </span>
               )}
             </Button>
 
-            <span className="px-2 font-medium text-foreground tabular-nums">
+            <span className="px-2 font-medium text-foreground tabular-nums whitespace-nowrap">
               Page {page} of {totalPages}
             </span>
 
@@ -115,12 +115,12 @@ export default function TablePaginationFooter({
               {hasNext && resolvedNextHref ? (
                 <Link href={resolvedNextHref} aria-label="Next page">
                   <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                 </Link>
               ) : (
-                <span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                 </span>
               )}
             </Button>

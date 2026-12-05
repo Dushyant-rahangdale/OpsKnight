@@ -11,6 +11,9 @@ import { ensureHealthyServiceWorker } from '@/lib/service-worker-runtime';
 export default function ServiceWorkerBootstrap() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_ENABLE_DEV_SW !== '1') {
+      return;
+    }
 
     // Run non-destructive inspection to discover or register the service worker
     // on initial load without disrupting any existing active clients.

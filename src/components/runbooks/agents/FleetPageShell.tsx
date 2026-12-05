@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { NavigationSummary } from '@/lib/runbooks/presentation/contracts';
-import DetailHeroBanner, { type DetailStatItem } from '@/components/ui/DetailHeroBanner';
+import type { DetailStatItem } from '@/components/ui/DetailHeroBanner';
+import PageHeader from '@/components/patterns/PageHeader';
 import { RunbookModuleNav } from '@/components/runbooks/RunbookModuleNav';
 import { FleetSubNav } from './FleetSubNav';
 import { Activity, Server, ShieldCheck } from 'lucide-react';
@@ -63,28 +64,12 @@ export function FleetPageShell({
 
   return (
     <div className="w-full space-y-4">
-      <DetailHeroBanner
-        tag="Execution Infrastructure"
+      <PageHeader
+        eyebrow="Execution Infrastructure"
         title={title}
-        icon={
-          Icon ? (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
-              <Icon className="h-6 w-6" aria-hidden />
-            </div>
-          ) : (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
-              <Server className="h-6 w-6" aria-hidden />
-            </div>
-          )
-        }
-        subtitle={
-          typeof description === 'string' ? (
-            <p className="text-xs text-primary-foreground/85 leading-relaxed">{description}</p>
-          ) : (
-            description
-          )
-        }
-        actions={actions}
+        icon={Icon ?? Server}
+        description={description}
+        primaryAction={actions}
         statsPlacement="bottom"
         stats={stats || defaultStats}
       />

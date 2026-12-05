@@ -359,7 +359,7 @@ export default function CatalogDirectory({
       variant="simple"
       icon={<Boxes className="h-6 w-6" aria-hidden />}
       title="No business services yet"
-      description="A business service names something customers rely on, like Checkout or Payments, and the technical services behind it. Its health follows their incidents."
+      description="Group technical services under customer capabilities like Checkout or Payments to roll up uptime, SLO burn, and incident impact."
       action={
         canManage ? (
           <div className="flex flex-wrap justify-center gap-2">
@@ -370,10 +370,7 @@ export default function CatalogDirectory({
               </Link>
             </Button>
             <Button asChild size="sm" variant="outline">
-              <Link href="/services/business/setup">Guided setup</Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/services/business/templates">Start from a template</Link>
+              <Link href="/services/business/templates">From template</Link>
             </Button>
           </div>
         ) : undefined

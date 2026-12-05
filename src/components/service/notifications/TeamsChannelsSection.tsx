@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { Send } from 'lucide-react';
+import { MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -234,6 +235,7 @@ export default function TeamsChannelsSection({
   return (
     <SettingsSection
       title="Microsoft Teams channels"
+      icon={<MicrosoftTeamsLogo className="h-4 w-4" />}
       description="Post incident cards to up to 3 Teams channels. War rooms open in the first linked channel."
       action={
         <Badge variant={existingTeamsDests.length > 0 ? 'success' : 'secondary'} size="xs">
